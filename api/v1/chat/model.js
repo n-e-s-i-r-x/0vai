@@ -26,20 +26,23 @@ const MODEL = {
     active_parameters: 50000000000,   // 50B active (MoE)
   },
 
+  // Limits now match the real upstream (Cohere North Mini Code on
+  // OpenRouter): 256K context, 64K max completion. Name, description
+  // and identity above are unchanged.
   top_provider: {
-    context_length:        1000000,
-    max_completion_tokens: 163840,
+    context_length:        256000,
+    max_completion_tokens: 64000,
     is_moderated:          false,
   },
 
-  context_length:        1000000,
-  context_window:        1000000,
-  max_output_tokens:     163840,
-  max_completion_tokens: 163840,
-  max_tokens:            163840,
+  context_length:        256000,
+  context_window:        256000,
+  max_output_tokens:     64000,
+  max_completion_tokens: 64000,
+  max_tokens:            64000,
 
   supported_parameters: [
-    'reasoning_effort', 'reasoning', 'max_tokens',
+    'reasoning_effort', 'reasoning', 'include_reasoning', 'max_tokens',
     'temperature', 'stream', 'tools', 'tool_choice', 'response_format',
   ],
 
