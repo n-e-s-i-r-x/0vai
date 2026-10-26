@@ -3337,12 +3337,12 @@ function renderMd(text){
 }
 
 const MODELS={
-  '0'  :{key:'0',  label:'0',  placeholder:'Message 0...',  hasThink:false,temp:0.5},
-  '00' :{key:'00', label:'00', placeholder:'Message 00...', hasThink:false, temp:0.1},
-  '000':{key:'000',label:'000',placeholder:'Message 000...',hasThink:false, temp:0.6},
-  'V'  :{key:'V',  label:'V',  placeholder:'Message V...',  hasThink:false, temp:0.6},
+  '0'  :{key:'0',  label:'0',  placeholder:'Message 0...',  hasThink:true,temp:0.5},
+  '00' :{key:'00', label:'00', placeholder:'Message 00...', hasThink:true, temp:0.1},
+  '000':{key:'000',label:'000',placeholder:'Message 000...',hasThink:true, temp:0.6},
+  'V'  :{key:'V',  label:'V',  placeholder:'Message V...',  hasThink:true, temp:0.6},
   'VV' :{key:'VV', label:'VV', placeholder:'Message VV...', hasThink:true, temp:0.6},
-  'VVV':{key:'VVV',label:'VVV',placeholder:'Message VVV...',hasThink:false, temp:0.6},
+  'VVV':{key:'VVV',label:'VVV',placeholder:'Message VVV...',hasThink:true, temp:0.6},
 };
 const BASE_DESCS={'0':'Normal.','00':'Fastest.','000':'Highest. Fast.','V':'Smart. Uncensored.','VV':'Coding. Smartest.','VVV':'Smartest.'};
 
@@ -3656,7 +3656,7 @@ async function doSearch(q){try{const r=await fetch('/api/search',{method:'POST',
 function buildSearchCtx(sd){if(!sd)return'';let c='\n\nRelevant web information:\n';if(sd.answer)c+='Summary: '+sd.answer+'\n';(sd.results||[]).forEach(r=>{let host='';try{host=new URL(r.url).hostname.replace('www.','');}catch(e){host='';}c+='- '+r.title+(host?' ('+host+')':'')+': '+r.snippet+'\n';});return c;}
 
 /* ─── STATE ─── */
-const S={convos:{},activeId:null,busy:false,abort:null,model:'0',modes:new Set(),reasoningLevel:'default',settings:{timestamps:false,autoscroll:true,save:true,webSearchAuto:true,speedTimer:false,turboMode:false,longOutput:false,reduceAnimations:false}};
+const S={convos:{},activeId:null,busy:false,abort:null,model:'0',modes:new Set(['think']),reasoningLevel:'default',settings:{timestamps:false,autoscroll:true,save:true,webSearchAuto:true,speedTimer:false,turboMode:false,longOutput:false,reduceAnimations:false}};
 var _attachedFiles = [];
 
 /* ═══ SLASH LINKS – add your shortcuts here ═══ */
@@ -3788,7 +3788,7 @@ function selectOtherModel(key){
 function selectModel(key){
   closeModelPicker();const m=MODELS[key];if(!m)return;
   S.model=key;
-  if(S.modes&&S.modes.has&&S.modes.has('think'))S.modes.delete('think');
+  /* Think stays as the user left it: every model shows thinking now. */
   document.getElementById('model-btn').textContent=m.label;
   document.getElementById('user-input').placeholder=modeOn('code')?'Code with '+key+'...':m.placeholder;
   ['0','00','000','V','VV','VVV'].forEach(k=>document.getElementById('mp-item-'+k)?.classList.toggle('sel',k===key));
@@ -5152,10 +5152,10 @@ window.pickFirstModel=function(key){
    ════════════════════════════════════════════════════════════════════ */
 
 const CAPS = {
-  '0':         { search:true,  files:true,  vision:false, code:true,  image:false, humanizer:true,  think:false },
+  '0':         { search:true,  files:true,  vision:false, code:true,  image:false, humanizer:true,  think:true },
   '00':        { search:true,  files:true,  vision:false, code:true,  image:true,  humanizer:true,  think:true },
   '000':       { search:true,  files:true,  vision:false, code:true,  image:true,  humanizer:true,  think:true },
-  'V':         { search:true,  files:true,  vision:false, code:true,  image:true,  humanizer:true,  think:false },
+  'V':         { search:true,  files:true,  vision:false, code:true,  image:true,  humanizer:true,  think:true },
   'VV':        { search:true,  files:true,  vision:false, code:true,  image:true,  humanizer:true,  think:true },
   'VVV':       { search:true,  files:true,  vision:false, code:true,  image:true,  humanizer:true,  think:true },
   'humanizer': { search:false, files:false, vision:false, code:false, image:false, humanizer:true,  think:false },
