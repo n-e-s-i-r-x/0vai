@@ -6,11 +6,14 @@ export const config = { runtime: 'edge' };
 
    Not streamed. Not saved to storage — the client saves the returned
    text via the existing /api/issues PUT (ownerResponse) flow.
-   Uses the anonymous Kilo AI Gateway free pool.
+   Uses Cohere North Mini Code via OpenRouter (same upstream as every
+   other model), with reasoning off: this is an internal one-shot draft,
+   so thinking is neither shown nor stored here.
    ═══════════════════════════════════════════════════════════════════ */
 
-const REPLY_MODEL = 'nex-agi/nex-n2.5-mini:free';
-const KILO_GATEWAY_URL = 'https://api.kilo.ai/api/gateway/chat/completions';
+import { OPENROUTER_URL, OPENROUTER_MODEL, openRouterHeaders } from './_openrouter.js';
+
+const REPLY_MODEL = OPENROUTER_MODEL;
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -96,11 +99,9 @@ export default async function handler(req){
   const timeout = setTimeout(() => ctrl.abort(), 25000);
 
   try{
-    const res = await fetch(KILO_GATEWAY_URL, {
+    const res = await fetch(OPENROUTER_URL, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
+      headers: openRouterHeaders(),
       body: JSON.stringify({
         model: REPLY_MODEL,
         messages,
@@ -108,7 +109,9 @@ export default async function handler(req){
         presence_penalty: 0.4,
         frequency_penalty: 0.2,
         max_tokens: 400,
-        stream: false
+        stream: false,
+        reasoning: { effort: 'none' },
+        include_reasoning: false
       }),
       signal: ctrl.signal
     });
@@ -121,7 +124,9 @@ export default async function handler(req){
 
     const data = await res.json();
     let text = data?.choices?.[0]?.message?.content || '';
-    text = String(text).trim();
+    // Reasoning arrives in its own field and is ignored; strip tagged
+    // thought defensively in case a provider ever inlines it in content.
+    text = String(text).replace(/<think(?:ing)?(?:\s[^>]*)?>[\s\S]*?<\/think(?:ing)?>/gi, '').trim();
 
     // Strip wrapping quotes the model sometimes adds despite instructions.
     text = text.replace(/^["'“]+|["'”]+$/g, '').trim();
