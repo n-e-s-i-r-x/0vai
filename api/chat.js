@@ -254,13 +254,23 @@ async function upstreamStream({ request, messages, model, temperature, maxTokens
    fallback prompt asks for brief notes, but without this cleanup the
    model writes a whole polished answer into the thinking block. */
 const REASONING_BAN = /cannot browse|can't browse|can not browse|no browsing|must not claim|don't have (real-time|web|internet)|do not have (real-time|web|internet)|knowledge cutoff|thinking token budget|token budget/i;
+function cleanReasoningText(text, cap = 2500) {
+  let t = String(text || '').replace(/([.!?])([A-Z])/g, '$1 $2');
+  t = t.split(/\n\s*\n/).map(para => para.split(/(?<=[.!?])\s+/).filter(x => !REASONING_BAN.test(x)).join(' ').trim()).filter(Boolean).join('\n\n');
+  if (t.length > cap) {
+    const cut = t.slice(0, cap);
+    const stop = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('\n\n'));
+    t = (stop > cap * 0.5 ? cut.slice(0, stop + 1) : cut).trim();
+  }
+  return t;
+}
 function cleanReasoningNotes(text) {
-  let t = String(text || '');
+  let t = String(text || '').replace(/([.!?])([A-Z])/g, '$1 $2');
   t = t.split('\n').filter(l => !/^\s{0,3}#{1,6}\s/.test(l)).join('\n');
   t = t.replace(/```[a-z]*\n?/gi, ' ').replace(/```/g, ' ');
   t = t.replace(/\b(Would you like|Let me know if|Do you want me to)\b[\s\S]*$/i, '');
   t = t.replace(/\n{3,}/g, '\n\n').trim();
-  t = t.split(/(?<=[.!?])\s+/).filter(x => !REASONING_BAN.test(x)).join(' ').replace(/\s+/g, ' ').trim();
+  t = cleanReasoningText(t, 600);
   if (t.length > 600) {
     const cut = t.slice(0, 600);
     const stop = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('\n'));
@@ -272,29 +282,13 @@ function cleanReasoningNotes(text) {
 async function reasoningStage({ request, history, model, modelKey, temperature, effortLevel, send, contextText = '', searchCtxText = '', continuation = false, allowFallback = true }) {
   const suffix = (contextText ? `\n\nAdditional context:\n${contextText}` : '') + (searchCtxText ? `\n\nWeb search results you may use while reasoning. Treat these as current information retrieved from the web for this conversation just now; do not claim you lack web or real-time access when results are provided here:${searchCtxText}` : '');
   const nativeSys = `You are ${modelKey}, created by vin and powered by Void. Think step by step about how to answer the request. Keep the notes brief. Current information may be checked right after your reasoning, so just note what needs checking.${suffix}`;
-  let forwarded = '';
-  let pending = '';
   const first = await upstreamStream({
     request, model, temperature, maxTokens: effortLevel === 'high' ? 2048 : 1024, reasoning: effortLevel || 'medium',
     messages: [{ role: 'system', content: nativeSys }, ...history],
-    send: chunk => {
-      const d = deltaOf(chunk); const t = d?.reasoning_content || d?.reasoning;
-      if (typeof t !== 'string' || !t) return;
-      pending += t;
-      const parts = pending.split(/(?<=[.!?])\s+/);
-      pending = parts.pop() || '';
-      for (const part of parts) {
-        if (REASONING_BAN.test(part) || forwarded.length >= 2500) continue;
-        const slice = part.slice(0, 2500 - forwarded.length);
-        forwarded += slice; send(thinking(slice));
-      }
-    },
+    send: () => {}, forwardReasoning: false,
   });
-  if (pending && !REASONING_BAN.test(pending) && forwarded.length < 2500) {
-    const slice = pending.slice(0, 2500 - forwarded.length);
-    forwarded += slice; send(thinking(slice));
-  }
-  let text = forwarded;
+  let text = cleanReasoningText(first.reasoningText || '');
+  if (text.length >= 40) send(thinking(text + '\n'));
   if (text.trim().length >= 40 || !allowFallback) return { reasoningText: text, contentText: first.contentText || '' };
   const explainSys = `You are ${modelKey}, created by vin and powered by Void. Write brief private notes on how to answer: intent, facts to use, working steps, and checks. Current information may be checked right after your reasoning, so just note what needs checking.${suffix}`;
   const second = await upstreamStream({
