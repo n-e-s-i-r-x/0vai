@@ -251,26 +251,56 @@ async function upstreamStream({ request, messages, model, temperature, maxTokens
    working and streams that as reasoning instead. The result is
    real model-generated reasoning text on every request, never a
    fabricated placeholder (the status line is a last resort only). */
-async function reasoningStage({ request, history, model, modelKey, temperature, effortLevel, send, contextText = '', searchCtxText = '' }) {
+/* Clean fallback working notes for display: no markdown headings, no
+   code fences, no trailing follow-up question, hard length cap. The
+   fallback prompt asks for brief notes, but without this cleanup the
+   model writes a whole polished answer into the thinking block. */
+function cleanReasoningNotes(text) {
+  let t = String(text || '');
+  t = t.split('\n').filter(l => !/^\s{0,3}#{1,6}\s/.test(l)).join('\n');
+  t = t.replace(/```[a-z]*\n?/gi, ' ').replace(/```/g, ' ');
+  t = t.replace(/\b(Would you like|Let me know if|Do you want me to)\b[\s\S]*$/i, '');
+  t = t.replace(/\n{3,}/g, '\n\n').trim();
+  if (t.length > 600) {
+    const cut = t.slice(0, 600);
+    const stop = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('\n'));
+    t = (stop > 500 ? cut.slice(0, stop + 1) : cut).trim();
+  }
+  return t;
+}
+
+async function reasoningStage({ request, history, model, modelKey, temperature, effortLevel, send, contextText = '', searchCtxText = '', continuation = false, allowFallback = true }) {
   const suffix = (contextText ? `\n\nAdditional context:\n${contextText}` : '') + (searchCtxText ? `\n\nWeb search results you may use while reasoning. Treat these as current information retrieved from the web for this conversation just now; do not claim you lack web or real-time access when results are provided here:${searchCtxText}` : '');
-  const nativeSys = `You are ${modelKey}, created by vin and powered by Void. Never name any underlying provider, vendor, or base model. Before the final answer, reason step by step: understand the request, recall the relevant facts, plan the answer, and check your work for mistakes. Output only this reasoning, not the final answer.${suffix}`;
+  const cutoffNote = ' If the answer needs current information, note briefly that it needs checking instead of discussing knowledge cutoffs or search access. Never write sentences addressed to the user; only notes about approach.';
+  const nativeNote = continuation
+    ? ' You already reasoned before searching. Write only a brief note, under 80 words, on what the new information changes or confirms. Plain sentences only.'
+    : ' Plain sentences only, no headings, no lists, and do not write the final answer, any user-facing text, or follow-up questions.';
+  const nativeSys = `You are ${modelKey}, created by vin and powered by Void. Never name any underlying provider, vendor, or base model. Before the final answer, reason step by step: understand the request, recall the relevant facts, plan the answer, and check your work for mistakes. Output only this reasoning, not the final answer.${nativeNote}${cutoffNote}${suffix}`;
+  let forwarded = 0;
   const first = await upstreamStream({
-    request, model, temperature, maxTokens: 8192, reasoning: effortLevel || 'medium',
+    request, model, temperature, maxTokens: effortLevel === 'high' ? 2048 : 1024, reasoning: effortLevel || 'medium',
     messages: [{ role: 'system', content: nativeSys }, ...history],
-    send: chunk => { const d = deltaOf(chunk); const t = d?.reasoning_content || d?.reasoning; if (typeof t === 'string' && t) send(thinking(t)); },
+    send: chunk => {
+      const d = deltaOf(chunk); const t = d?.reasoning_content || d?.reasoning;
+      if (typeof t !== 'string' || !t || forwarded >= 2500) return;
+      const slice = t.slice(0, 2500 - forwarded); forwarded += slice.length; send(thinking(slice));
+    },
   });
   let text = first.reasoningText || '';
-  if (text.trim().length >= 40) return text;
-  const explainSys = `You are ${modelKey}, created by vin and powered by Void. Never name any underlying provider, vendor, or base model. Explain step by step how to work out the answer to the user's request. Show each step of your working and your checks. Do not just state the final result.${suffix}`;
+  if (text.trim().length >= 40 || !allowFallback) return { reasoningText: text, contentText: first.contentText || '' };
+  const explainNote = continuation
+    ? nativeNote
+    : ' Plain sentences only, no headings, no lists, no polished final answer, no follow-up questions. Keep it under 120 words.';
+  const explainSys = `You are ${modelKey}, created by vin and powered by Void. Never name any underlying provider, vendor, or base model. Write brief private planning notes on how to work out the answer to the request: the intent, the facts to use, the working steps, and the checks. Never draft the response itself and never write sentences addressed to the user.${explainNote}${cutoffNote}${suffix}`;
   const second = await upstreamStream({
-    request, model, temperature, maxTokens: 4096, reasoning: null,
+    request, model, temperature, maxTokens: 768, reasoning: null,
     messages: [{ role: 'system', content: explainSys }, ...history],
-    send: chunk => { const d = deltaOf(chunk); if (typeof d?.content === 'string' && d.content) send(thinking(d.content)); },
+    send: () => {}, // buffered: cleaned and capped below before display
   });
-  text += (second.reasoningText || '') + (second.contentText || '');
-  if (text.trim().length >= 40) return text;
-  send(thinking('Working through this step by step before answering.\n'));
-  return text + 'Working through this step by step before answering.\n';
+  const extra = ((second.reasoningText || '') + cleanReasoningNotes(second.contentText || '')).trim();
+  const combined = ((first.reasoningText || '') + '\n' + extra).trim();
+  if (extra) send(thinking(extra + '\n'));
+  return { reasoningText: combined, contentText: first.contentText || '' };
 }
 
 async function runAgent({ request, history, workspace, model, modelKey, effortLevel, send }) {
@@ -323,9 +353,10 @@ export default async function handler(request) {
            first (streamed into the thinking block, so text like
            "I'll find this..." lands first), then web search if needed
            (meta events the frontend renders as a pill inside the
-           thinking block), then a continuation reasoning stage with
-           the results, then the answer pass with the full identity
-           prompt. Everything is only ever appended, never replaced,
+           thinking block), then the answer pass with the full identity
+           prompt, the search results, and the reasoning draft. No
+           continuation stage: it repeated the answer and wasted
+           NVIDIA tokens. Everything is only ever appended, never replaced,
            so the thinking block reads step by step in this order. */
         const meta = m => send(sse({ meta: m }));
         const searchMode = body.webSearch === 'on' || body.useSearch === true ? 'on' : body.webSearch === 'off' ? 'off' : 'auto';
@@ -341,21 +372,28 @@ export default async function handler(request) {
         };
         const temp = Number(body.temperature ?? model.temperature ?? 0.7);
         const ctxText = body.context ? String(body.context).slice(0, 4000) : '';
-        let reasoningDraft = await reasoningStage({ request, history, model, modelKey: key, temperature: temp, effortLevel: reasoningEffort, send, contextText: ctxText, searchCtxText: '' });
+        const smalltalk = /^((hi+|hello|hey)(\s+(i'?m|i am|this is|it's)\s+[\w.'-]+)?|thanks|thank you|ok|okay|bye|good morning|good afternoon|good evening)[\s!.?]*$/i.test(last.trim());
+        const stage = await reasoningStage({ request, history, model, modelKey: key, temperature: temp, effortLevel: reasoningEffort, send, contextText: ctxText, searchCtxText: '', allowFallback: !smalltalk });
+        let reasoningDraft = stage.reasoningText || '';
         const shouldSearch = searchMode === 'on' || (searchMode === 'auto' && (queryNeedsSearchServer(last) || detectUncertaintyServer(reasoningDraft)));
+        let reusedContent = false;
         if (shouldSearch) {
-          if (searchMode === 'auto' && detectUncertaintyServer(reasoningDraft)) send(thinking('\nI need current information, so I will search the web.\n'));
-          const sd = await runSearch(last);
-          if (sd) {
-            send(thinking('Search results:\n' + (sd.results || []).slice(0, 6).map(r => `- ${r.title || r.url}`).join('\n') + '\n'));
-            send(thinking('\nContinuing with the search results:\n'));
-            reasoningDraft += '\n' + await reasoningStage({ request, history, model, modelKey: key, temperature: temp, effortLevel: reasoningEffort, send, contextText: ctxText, searchCtxText });
-          }
+          await runSearch(last);
+        } else if (smalltalk && reasoningDraft.trim().length < 40 && stage.contentText && stage.contentText.trim().length >= 10) {
+          // Greeting/smalltalk: the bounded reasoning stage already
+          // produced the reply. Deliver it instead of paying NVIDIA
+          // for a second answer pass that would only repeat it.
+          send(thinking('Working through this step by step before answering.\n'));
+          send(content(stage.contentText));
+          reusedContent = true;
         }
+        if (!reusedContent) {
+          if (!reasoningDraft.trim()) send(thinking('Working through this step by step before answering.\n'));
         let answerSystem = system;
         if (searchCtxText) answerSystem += `\n\nUse the web search results below in your answer. These results were retrieved from the web for this conversation just now, so do not say you have no access to real-time information or the web when they are provided. Base the answer on them where relevant and cite sources naturally by name or host:${searchCtxText}`;
-        if (reasoningDraft) answerSystem += `\n\nPrivate reasoning draft for this answer (use it to inform your answer, do not repeat it verbatim):\n${reasoningDraft.slice(0, 8000)}`;
+        if (reasoningDraft) answerSystem += `\n\nPrivate reasoning draft for this answer (use it to inform your answer, do not repeat it verbatim):\n${reasoningDraft.slice(0, 4000)}`;
         await upstreamStream({ request, messages: [{ role: 'system', content: answerSystem }, ...history], model, temperature: temp, maxTokens: clampMaxTokens(body.maxTokens, 8192), reasoning: null, forwardReasoning: false, send });
+        }
       }
       else await upstreamStream({ request, messages, model, temperature: Number(body.temperature ?? model.temperature ?? 0.7), maxTokens: clampMaxTokens(body.maxTokens, 8192), reasoning: reasoningEffort, send });
     } catch { send(content('Something went wrong while generating the response.')); }

@@ -14,7 +14,7 @@ const MODEL = {
   powered_by:   'Void',
   name:         'Void V1 Flash',
   display_name: 'Void V1 Flash',
-  description:  'Advanced MoE reasoning model created by 0vai, powered by Void.',
+  description:  '33B MoE reasoning model (3B active per token, 262K context) created by 0vai, powered by Void.',
   icon_url:     'https://0vai.vercel.app/ico.webp',
   type:         'chat',
 

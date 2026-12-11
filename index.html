@@ -1136,7 +1136,7 @@ body.themed .speed-timer {
   <div class="ak-scroll">
     <div class="ak-card">
       <div class="ak-name">Void V1 Flash</div>
-      <div class="ak-desc">A high-capacity Mixture-of-Experts (MoE) reasoning model designed for large-scale, high-complexity tasks, with 33 billion total parameters and 3 billion active parameters per forward pass to enable efficient inference. It is optimized for advanced reasoning, code generation, long-horizon planning, and complex agentic workflows, and supports an extended context window of up to 262,144 tokens, allowing coherent understanding and generation across extensive documents, large codebases, and multi-step interactions.</div>
+      <div class="ak-desc">Void V1 Flash is a 33 billion total parameter Mixture-of-Experts reasoning model with 3 billion activated parameters per token, designed for agentic coding and long-horizon software engineering work. It uses a mixed sliding-window and global attention layout across 40 layers (30 sliding-window, 10 global) with 256 experts plus a shared expert, native interleaved reasoning that is preserved between steps, and a 262,144 token context window. It is optimized for advanced coding, planning, tool use, and complex agentic workflows over extensive documents and large codebases.</div>
     </div>
 
     <button class="bench-toggle" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open')">
@@ -1148,176 +1148,44 @@ body.themed .speed-timer {
         <div class="bench-card">
           <div class="bench-card-head">
             <span class="bench-card-name">SWE-Bench Verified</span>
-            <span class="bench-card-score">98.1%</span>
+            <span class="bench-card-score">70.9%</span>
           </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:88.5%"></div></div>
+          <div class="bench-bar"><div class="bench-bar-fill" style="width:70.9%"></div></div>
+        </div>
+        <div class="bench-card">
+          <div class="bench-card-head">
+            <span class="bench-card-name">SWE-Bench Multilingual</span>
+            <span class="bench-card-score">63.1%</span>
+          </div>
+          <div class="bench-bar"><div class="bench-bar-fill" style="width:63.1%"></div></div>
+        </div>
+        <div class="bench-card">
+          <div class="bench-card-head">
+            <span class="bench-card-name">SWE-Bench Pro</span>
+            <span class="bench-card-score">47.6%</span>
+          </div>
+          <div class="bench-bar"><div class="bench-bar-fill" style="width:47.6%"></div></div>
         </div>
         <div class="bench-card">
           <div class="bench-card-head">
             <span class="bench-card-name">Terminal-Bench 2.0</span>
-            <span class="bench-card-score">97.0%</span>
+            <span class="bench-card-score">37.5%</span>
           </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:70.1%"></div></div>
-        </div>
-        <div class="bench-card">
-          <div class="bench-card-head">
-            <span class="bench-card-name">AIME 2025</span>
-            <span class="bench-card-score">97.3%</span>
-          </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:93%"></div></div>
-        </div>
-        <div class="bench-card">
-          <div class="bench-card-head">
-            <span class="bench-card-name">GPQA Diamond</span>
-            <span class="bench-card-score">98.0%</span>
-          </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:87.3%"></div></div>
-        </div>
-        <div class="bench-card">
-          <div class="bench-card-head">
-            <span class="bench-card-name">MMLU-Pro</span>
-            <span class="bench-card-score">97.0%</span>
-          </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:94.7%"></div></div>
-        </div>
-        <div class="bench-card">
-          <div class="bench-card-head">
-            <span class="bench-card-name">GSM8K</span>
-            <span class="bench-card-score">98.0%</span>
-          </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:99.2%"></div></div>
-        </div>
-        <div class="bench-card">
-          <div class="bench-card-head">
-            <span class="bench-card-name">HumanEval</span>
-            <span class="bench-card-score">98.2%</span>
-          </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:98.8%"></div></div>
-        </div>
-        <div class="bench-card">
-          <div class="bench-card-head">
-            <span class="bench-card-name">MBPP</span>
-            <span class="bench-card-score">96.9%</span>
-          </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:97.9%"></div></div>
-        </div>
-        <div class="bench-card">
-          <div class="bench-card-head">
-            <span class="bench-card-name">BBH</span>
-            <span class="bench-card-score">98.3%</span>
-          </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:95.6%"></div></div>
-        </div>
-        <div class="bench-card">
-          <div class="bench-card-head">
-            <span class="bench-card-name">ARC-Challenge</span>
-            <span class="bench-card-score">98.5%</span>
-          </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:96.1%"></div></div>
-        </div>
-        <div class="bench-card">
-          <div class="bench-card-head">
-            <span class="bench-card-name">HellaSwag</span>
-            <span class="bench-card-score">98.2%</span>
-          </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:97.4%"></div></div>
-        </div>
-        <div class="bench-card">
-          <div class="bench-card-head">
-            <span class="bench-card-name">Long Context (1M)</span>
-            <span class="bench-card-score">97.0%</span>
-          </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:82%"></div></div>
-        </div>
-        <div class="bench-card">
-          <div class="bench-card-head">
-            <span class="bench-card-name">Needle Retrieval</span>
-            <span class="bench-card-score">98.5%</span>
-          </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:99.5%"></div></div>
-        </div>
-        <div class="bench-card">
-          <div class="bench-card-head">
-            <span class="bench-card-name">RULER</span>
-            <span class="bench-card-score">98.6%</span>
-          </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:94.9%"></div></div>
-        </div>
-        <div class="bench-card">
-          <div class="bench-card-head">
-            <span class="bench-card-name">AgentBench</span>
-            <span class="bench-card-score">98.2%</span>
-          </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:92.8%"></div></div>
-        </div>
-        <div class="bench-card">
-          <div class="bench-card-head">
-            <span class="bench-card-name">ToolBench</span>
-            <span class="bench-card-score">98.6%</span>
-          </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:94.6%"></div></div>
-        </div>
-        <div class="bench-card">
-          <div class="bench-card-head">
-            <span class="bench-card-name">WebArena</span>
-            <span class="bench-card-score">93.0%</span>
-          </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:89.3%"></div></div>
-        </div>
-        <div class="bench-card">
-          <div class="bench-card-head">
-            <span class="bench-card-name">MMMU</span>
-            <span class="bench-card-score">95.1%</span>
-          </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:90.1%"></div></div>
-        </div>
-        <div class="bench-card">
-          <div class="bench-card-head">
-            <span class="bench-card-name">MathVista</span>
-            <span class="bench-card-score">96.7%</span>
-          </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:92.7%"></div></div>
-        </div>
-        <div class="bench-card">
-          <div class="bench-card-head">
-            <span class="bench-card-name">ChartQA</span>
-            <span class="bench-card-score">97.8%</span>
-          </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:95.8%"></div></div>
-        </div>
-        <div class="bench-card">
-          <div class="bench-card-head">
-            <span class="bench-card-name">DocVQA</span>
-            <span class="bench-card-score">98.5%</span>
-          </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:96.5%"></div></div>
-        </div>
-        <div class="bench-card">
-          <div class="bench-card-head">
-            <span class="bench-card-name">TruthfulQA</span>
-            <span class="bench-card-score">96.8%</span>
-          </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:90.8%"></div></div>
-        </div>
-        <div class="bench-card">
-          <div class="bench-card-head">
-            <span class="bench-card-name">Hallucination Resistance</span>
-            <span class="bench-card-score">97.2%</span>
-          </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:93.9%"></div></div>
+          <div class="bench-bar"><div class="bench-bar-fill" style="width:37.5%"></div></div>
         </div>
       </div>
+
       <div class="bench-stats">
         <div class="bench-stat">
-          <div class="bench-stat-val">1T</div>
+          <div class="bench-stat-val">33B</div>
           <div class="bench-stat-label">Total Params</div>
         </div>
         <div class="bench-stat">
-          <div class="bench-stat-val">1M</div>
+          <div class="bench-stat-val">262K</div>
           <div class="bench-stat-label">Context</div>
         </div>
         <div class="bench-stat">
-          <div class="bench-stat-val">50B</div>
+          <div class="bench-stat-val">3B</div>
           <div class="bench-stat-label">Active Params</div>
         </div>
       </div>
@@ -4470,49 +4338,25 @@ async function generate(convo,aiId,userSearchData,userQuery,userWantsSearch,cont
   try{
     if(useThink){
       tStart=Date.now();
-      let runWithSmartSearch=false,firstPass=true;
-      while(true){
-        runWithSmartSearch=false;
-        for await(const chunk of streamParsed(baseMsgs,extraCtx,modelKey,S.settings.longOutput||contMode?100000:16000,S.abort.signal,true,false,userWantsSearch)){
-          if(S.abort?.signal?.aborted&&!internalSearchFired)break;
-          if(chunk&&typeof chunk==='object'&&chunk.type==='finish'){if(isLengthFinish(chunk.reason))wasTruncated=true;continue;}
-          if(chunk&&chunk.type==='meta'){ingestMeta(chunk.meta);continue;}
-          if(chunk.type==='think'){
-            if(!answerPhase){
-              renderThink(chunk.text);
-              if(firstPass&&!internalSearchFired&&allowSmartSearch&&!userSearchData&&!serverSaidSearching&&metaSourcesMap.size===0&&thinkText.length>80&&detectUncertainty(thinkText)){
-                internalSearchFired=true;runWithSmartSearch=true;if(S.abort)S.abort.abort();break;
-              }
-            }
-            // Once answerPhase started, silently drop think chunks, never bleed into answer
-          }else if(chunk.type==='answer'){
-            enterAnswerPhase();
-            answerText+=chunk.text;renderAnswer();
-          }
+      // Single pass: the server owns reasoning and search now (meta
+      // events render the pill inside the thinking block). The legacy
+      // frontend re-search used to abort mid-stream and restart the
+      // whole request, splicing text and duplicating searches/tokens.
+      for await(const chunk of streamParsed(baseMsgs,extraCtx,modelKey,S.settings.longOutput||contMode?100000:16000,S.abort.signal,true,false,userWantsSearch)){
+        if(S.abort?.signal?.aborted)break;
+        if(chunk&&typeof chunk==='object'&&chunk.type==='finish'){if(isLengthFinish(chunk.reason))wasTruncated=true;continue;}
+        if(chunk&&chunk.type==='meta'){ingestMeta(chunk.meta);continue;}
+        if(chunk.type==='think'){
+          if(!answerPhase)renderThink(chunk.text);
+          // Once answerPhase started, silently drop think chunks, never bleed into answer
+        }else if(chunk.type==='answer'){
+          enterAnswerPhase();
+          answerText+=chunk.text;renderAnswer();
         }
-        if(runWithSmartSearch){
-          // Reasoning already written stays written: searching adds to
-          // the thinking block, it never clears or replaces it. The
-          // search note also goes into thinkText so it survives the
-          // final markdown render and is saved with the message.
-          renderThink('\nChecking the web for more info...\n');
-          let pill=null;
-          if(thCont){thCont._streamNode=null;pill=document.createElement('div');pill.className='think-srch-pill';pill.innerHTML='Searching for more info<div class="think-srch-dot"></div><div class="think-srch-dot"></div><div class="think-srch-dot"></div>';thCont.appendChild(pill);if(S.settings.autoscroll)scrollBot();}
-          const q=userQuery||baseMsgs.filter(m=>m.role==='user').slice(-1)[0]?.content||'';
-          internalSearchData=await doSearch(q);
-          if(pill&&thCont){const done=document.createElement('div');done.className='think-srch-done';done.textContent=internalSearchData?'Found info - continuing':'No results found - continuing';pill.replaceWith(done);thCont._streamNode=null;}
-          if(internalSearchData){
-            const found=(internalSearchData.results||[]).slice(0,6).map(r=>'- '+(r.title||r.url)).join('\n');
-            if(found)renderThink('Search results:\n'+found+'\n');
-          }
-          extraCtx=extraCtx+(internalSearchData?buildSearchCtx(internalSearchData):'')+'\n\nUse the information above and reply with the final answer only.';
-          S.abort=new AbortController();userSearchData=internalSearchData;if(internalSearchData)userWantsSearch=true;firstPass=false;
-          continue;
-        }else{break;}
       }
 
       // If aborted (stop button), clean up and bail, do NOT save or re-render
-      if(S.abort?.signal?.aborted&&!internalSearchFired){
+      if(S.abort?.signal?.aborted){
         document.getElementById(aiId)?.remove();
         setStopMode(false);hideUserSearchInd();S.busy=false;S.abort=null;stopSpeedTimer();return;
       }
