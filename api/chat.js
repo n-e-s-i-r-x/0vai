@@ -328,8 +328,7 @@ export default async function handler(request) {
         const meta = m => send(sse({ meta: m }));
         const searchMode = body.webSearch === 'on' || body.useSearch === true ? 'on' : body.webSearch === 'off' ? 'off' : 'auto';
         let searchData = null; let searchCtxText = '';
-        const runSearch = async (query, announce) => {
-          if (announce) send(thinking('Checking the web for current information...\n'));
+        const runSearch = async (query) => {
           meta({ phase: 'searching', on: true });
           searchData = await doSearchServer(query);
           if (searchData) {
@@ -338,13 +337,13 @@ export default async function handler(request) {
           } else meta({ phase: 'searching', on: false });
           return searchData;
         };
-        if (searchMode === 'on' || (searchMode === 'auto' && queryNeedsSearchServer(last))) await runSearch(last, true);
+        if (searchMode === 'on' || (searchMode === 'auto' && queryNeedsSearchServer(last))) await runSearch(last);
         const temp = Number(body.temperature ?? model.temperature ?? 0.7);
         const ctxText = body.context ? String(body.context).slice(0, 4000) : '';
         let reasoningDraft = await reasoningStage({ request, history, model, modelKey: key, temperature: temp, effortLevel: reasoningEffort, send, contextText: ctxText, searchCtxText });
         if (searchMode === 'auto' && !searchData && detectUncertaintyServer(reasoningDraft)) {
           send(thinking('\nI need current information, so I will search the web.\n'));
-          const sd = await runSearch(last, false);
+          const sd = await runSearch(last);
           if (sd) {
             send(thinking('Search results:\n' + (sd.results || []).slice(0, 6).map(r => `- ${r.title || r.url}`).join('\n') + '\n'));
             send(thinking('\nContinuing with the search results:\n'));
