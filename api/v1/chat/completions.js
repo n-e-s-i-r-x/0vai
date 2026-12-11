@@ -1,8 +1,8 @@
 export const config = { runtime: 'edge' };
 
-import { UPSTREAM_URL, UPSTREAM_MODEL, upstreamHeaders, clampMaxTokens } from '../../_upstream.js';
+import { UPSTREAM_URL, UPSTREAM_MODEL, upstreamHeaders, clampMaxTokens, reasoningParams } from '../../_upstream.js';
 
-const MODEL = UPSTREAM_MODEL; // Poolside Laguna XS 2.1 via NVIDIA NIM
+const MODEL = UPSTREAM_MODEL; // Nemotron 3 Nano Omni Reasoning via NVIDIA NIM
 const PUBLIC_MODEL = 'Void V1 Flash';
 // Void V1 Flash identity prompt: unchanged, exactly as before.
 const IDENTITY = 'You are Void V1 Flash, created by 0vai and powered by Void.';
@@ -121,7 +121,7 @@ function resolveReasoning(input) {
   return { effort: 'medium' };
 }
 
-/* Laguna XS 2.1 is text-only on this endpoint: flatten content part arrays instead of
+/* This deployment is used text-only here: flatten content part arrays instead of
    letting an image part fail the whole request upstream. */
 function toUpstreamMessages(messages) {
   return messages.map(m => {
@@ -159,8 +159,7 @@ export default async function handler(request) {
   for (const key of ['tools', 'tool_choice', 'response_format', 'stop', 'top_p', 'top_k', 'seed', 'frequency_penalty', 'presence_penalty']) {
     if (input[key] !== undefined) upstreamBody[key] = input[key];
   }
-  if (reasoning) { upstreamBody.reasoning = reasoning; upstreamBody.include_reasoning = true; upstreamBody.chat_template_kwargs = { enable_thinking: true }; }
-  else { upstreamBody.reasoning = { effort: 'none' }; upstreamBody.chat_template_kwargs = { enable_thinking: false }; }
+  Object.assign(upstreamBody, reasoningParams(reasoning));
 
   let upstream;
   try {

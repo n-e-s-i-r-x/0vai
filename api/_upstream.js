@@ -1,11 +1,22 @@
 /* ═══════════════════════════════════════════════════════════════════
    Shared upstream config — every Void / 0v model now runs on
-   Poolside Laguna XS 2.1 via the NVIDIA NIM API.
+   NVIDIA Nemotron 3 Nano Omni 30B A3B Reasoning via the NVIDIA NIM
+   API. Chosen over Laguna XS 2.1 because it is much faster while
+   still emitting native reasoning on every prompt shape tested
+   (trivial, coding, greeting, search queries; reasoning first chunk
+   typically under a second).
 
    Model id verified against the live NVIDIA catalog
    (GET https://integrate.api.nvidia.com/v1/models):
-   poolside/laguna-xs-2.1 (33B total / 3B active MoE, 262,144 context,
-   max_tokens max 16,384 per the NVIDIA API reference).
+   nvidia/nemotron-3-nano-omni-30b-a3b-reasoning
+   (31B total / ~3B active hybrid Mamba2-Transformer MoE, 262,144
+   context, max_tokens max 65,536 per the NVIDIA API reference).
+
+   Reasoning control: this deployment rejects the OpenRouter-style
+   `reasoning` / `include_reasoning` objects (HTTP 400). Use
+   `reasoning_budget` (max reasoning tokens) plus
+   chat_template_kwargs.enable_thinking instead — see
+   reasoningParams() below, used by every caller.
 
    API key: set NVIDIA_API_KEY in Vercel > Project > Settings >
    Environment Variables. The env var ALWAYS wins. The fallback below
@@ -27,12 +38,12 @@ function env(name) {
 
 export const UPSTREAM_BASE_URL = 'https://integrate.api.nvidia.com/v1';
 export const UPSTREAM_URL = `${UPSTREAM_BASE_URL}/chat/completions`;
-export const UPSTREAM_MODEL = env('NVIDIA_MODEL') || 'poolside/laguna-xs-2.1';
+export const UPSTREAM_MODEL = env('NVIDIA_MODEL') || 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning';
 
-/* Hard limits of poolside/laguna-xs-2.1 — clamp so the upstream
-   never rejects a request the old models would have accepted. */
+/* Hard limits of nemotron-3-nano-omni-30b-a3b-reasoning — clamp so
+   the upstream never rejects a request. */
 export const MODEL_CONTEXT_LENGTH = 262144;
-export const MAX_COMPLETION_TOKENS = 16384;
+export const MAX_COMPLETION_TOKENS = 65536;
 
 export function upstreamApiKey() {
   return env('NVIDIA_API_KEY') || FALLBACK_KEY;
@@ -43,6 +54,27 @@ export function upstreamHeaders() {
     'Content-Type': 'application/json',
     Authorization: `Bearer ${upstreamApiKey()}`,
   };
+}
+
+/* Reasoning parameters for this deployment. Accepts the shapes the
+   callers already produce: null/undefined/false (off), an effort
+   string ('low'|'medium'|'high'|...), or an object with {effort} or
+   {max_tokens} (the public completions endpoint). Returns fields to
+   merge into the request body. */
+export function reasoningParams(reasoning) {
+  if (!reasoning) return { chat_template_kwargs: { enable_thinking: false } };
+  let budget = null;
+  if (typeof reasoning === 'string') {
+    budget = { low: 1024, rapid: 1024, medium: 4096, high: 16384, extrahigh: 16384, max: 16384 }[reasoning.toLowerCase()] ?? 4096;
+  } else if (typeof reasoning === 'object') {
+    if (Number.isFinite(Number(reasoning.max_tokens)) && Number(reasoning.max_tokens) > 0) {
+      budget = Math.floor(Number(reasoning.max_tokens));
+    } else if (reasoning.effort) {
+      budget = { low: 1024, rapid: 1024, medium: 4096, high: 16384, extrahigh: 16384, max: 16384 }[String(reasoning.effort).toLowerCase()] ?? 4096;
+    }
+    if (reasoning.enabled === false) return { chat_template_kwargs: { enable_thinking: false } };
+  }
+  return { reasoning_budget: budget ?? 4096, chat_template_kwargs: { enable_thinking: true } };
 }
 
 export function clampMaxTokens(value, fallback = 8192) {

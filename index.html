@@ -1136,7 +1136,7 @@ body.themed .speed-timer {
   <div class="ak-scroll">
     <div class="ak-card">
       <div class="ak-name">Void V1 Flash</div>
-      <div class="ak-desc">Void V1 Flash is a 33 billion total parameter Mixture-of-Experts reasoning model with 3 billion activated parameters per token, designed for agentic coding and long-horizon software engineering work. It uses a mixed sliding-window and global attention layout across 40 layers (30 sliding-window, 10 global) with 256 experts plus a shared expert, native interleaved reasoning that is preserved between steps, and a 262,144 token context window. It is optimized for advanced coding, planning, tool use, and complex agentic workflows over extensive documents and large codebases.</div>
+      <div class="ak-desc">Void V1 Flash is a 31 billion total parameter hybrid Mamba2-Transformer Mixture-of-Experts reasoning model with about 3 billion activated parameters per token and a 262,144 token context window. It supports text, image, audio, and video input with native reasoning enabled by default, and is optimized for fast agentic workflows, document intelligence, computer use, and complex multimodal reasoning tasks. A compact efficient model built for speed: strong reasoning depth without the latency of larger frontier models.</div>
     </div>
 
     <button class="bench-toggle" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open')">
@@ -1147,37 +1147,38 @@ body.themed .speed-timer {
       <div class="bench-grid">
         <div class="bench-card">
           <div class="bench-card-head">
-            <span class="bench-card-name">SWE-Bench Verified</span>
-            <span class="bench-card-score">70.9%</span>
+            <span class="bench-card-name">AIME 2025</span>
+            <span class="bench-card-score">82.1%</span>
           </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:70.9%"></div></div>
+          <div class="bench-bar"><div class="bench-bar-fill" style="width:82.1%"></div></div>
         </div>
         <div class="bench-card">
           <div class="bench-card-head">
-            <span class="bench-card-name">SWE-Bench Multilingual</span>
-            <span class="bench-card-score">63.1%</span>
+            <span class="bench-card-name">MMLU-Pro</span>
+            <span class="bench-card-score">77.3%</span>
           </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:63.1%"></div></div>
+          <div class="bench-bar"><div class="bench-bar-fill" style="width:77.3%"></div></div>
         </div>
         <div class="bench-card">
           <div class="bench-card-head">
-            <span class="bench-card-name">SWE-Bench Pro</span>
-            <span class="bench-card-score">47.6%</span>
+            <span class="bench-card-name">GPQA (no tools)</span>
+            <span class="bench-card-score">72.2%</span>
           </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:47.6%"></div></div>
+          <div class="bench-bar"><div class="bench-bar-fill" style="width:72.2%"></div></div>
         </div>
         <div class="bench-card">
           <div class="bench-card-head">
-            <span class="bench-card-name">Terminal-Bench 2.0</span>
-            <span class="bench-card-score">37.5%</span>
+            <span class="bench-card-name">LiveCodeBench</span>
+            <span class="bench-card-score">63.2%</span>
           </div>
-          <div class="bench-bar"><div class="bench-bar-fill" style="width:37.5%"></div></div>
+          <div class="bench-bar"><div class="bench-bar-fill" style="width:63.2%"></div></div>
         </div>
       </div>
 
+
       <div class="bench-stats">
         <div class="bench-stat">
-          <div class="bench-stat-val">33B</div>
+          <div class="bench-stat-val">31B</div>
           <div class="bench-stat-label">Total Params</div>
         </div>
         <div class="bench-stat">

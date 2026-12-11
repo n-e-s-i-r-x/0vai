@@ -6,12 +6,12 @@ export const config = { runtime: 'edge' };
 
    Not streamed. Not saved to storage — the client saves the returned
    text via the existing /api/issues PUT (ownerResponse) flow.
-   Uses Poolside Laguna XS 2.1 via NVIDIA NIM (same upstream as every
+   Uses Nemotron 3 Nano Omni Reasoning via NVIDIA NIM (same upstream as every
    other model), with reasoning off: this is an internal one-shot draft,
    so thinking is neither shown nor stored here.
    ═══════════════════════════════════════════════════════════════════ */
 
-import { UPSTREAM_URL, UPSTREAM_MODEL, upstreamHeaders } from './_upstream.js';
+import { UPSTREAM_URL, UPSTREAM_MODEL, upstreamHeaders, reasoningParams } from './_upstream.js';
 
 const REPLY_MODEL = UPSTREAM_MODEL;
 
@@ -110,8 +110,7 @@ export default async function handler(req){
         frequency_penalty: 0.2,
         max_tokens: 400,
         stream: false,
-        reasoning: { effort: 'none' },
-        include_reasoning: false
+        ...reasoningParams(null)
       }),
       signal: ctrl.signal
     });

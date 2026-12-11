@@ -14,7 +14,7 @@ const MODEL = {
   powered_by:   'Void',
   name:         'Void V1 Flash',
   display_name: 'Void V1 Flash',
-  description:  '33B MoE reasoning model (3B active per token, 262K context) created by 0vai, powered by Void.',
+  description:  '31B hybrid MoE reasoning model (3B active per token, 262K context) created by 0vai, powered by Void.',
   icon_url:     'https://0vai.vercel.app/ico.webp',
   type:         'chat',
 
@@ -22,28 +22,28 @@ const MODEL = {
     modality:          'text->text',
     tokenizer:         'Other',
     instruct_type:     'none',
-    num_parameters:    33000000000,   // 33B total (Laguna XS 2.1)
-    active_parameters: 3000000000,    // 3B active (MoE)
+    num_parameters:    31000000000,   // 31B total (Nemotron 3 Nano Omni)
+    active_parameters: 3000000000,    // ~3B active (MoE)
   },
 
-  // Limits now match the real upstream (Poolside Laguna XS 2.1 on
-  // NVIDIA NIM): 262,144 context, 16,384 max completion. Name,
-  // description and identity above are unchanged.
+  // Limits now match the real upstream (Nemotron 3 Nano Omni
+  // Reasoning on NVIDIA NIM): 262,144 context, 65,536 max completion.
+  // Name, description and identity above are unchanged.
   top_provider: {
     context_length:        262144,
-    max_completion_tokens: 16384,
+    max_completion_tokens: 65536,
     is_moderated:          false,
   },
 
   context_length:        262144,
   context_window:        262144,
-  max_output_tokens:     16384,
-  max_completion_tokens: 16384,
-  max_tokens:            16384,
+  max_output_tokens:     65536,
+  max_completion_tokens: 65536,
+  max_tokens:            65536,
 
   supported_parameters: [
     'reasoning_effort', 'reasoning', 'include_reasoning', 'max_tokens',
-    'temperature', 'stream', 'tools', 'tool_choice', 'response_format',
+    'temperature', 'stream', 'reasoning_budget', 'tools', 'tool_choice', 'response_format',
   ],
 
   capabilities: {
