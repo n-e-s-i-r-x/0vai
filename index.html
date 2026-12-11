@@ -4394,7 +4394,7 @@ async function generate(convo,aiId,userSearchData,userQuery,userWantsSearch,cont
         // the stream node makes later reasoning append AFTER the pill
         // instead of rewriting the text before it.
         thCont._streamNode=null;
-        if(!serverSearchPill){serverSearchPill=document.createElement('div');serverSearchPill.className='think-srch-pill';serverSearchPill.innerHTML='Searching the web<div class="think-srch-dot"></div><div class="think-srch-dot"></div><div class="think-srch-dot"></div>';thCont.appendChild(serverSearchPill);if(thinkEl)thinkEl.classList.add('open');if(S.settings.autoscroll)scrollBot();}
+        if(!serverSearchPill){serverSearchPill=document.createElement('div');serverSearchPill.className='think-srch-pill';serverSearchPill.innerHTML='Searching the web<div class="think-srch-dot"></div><div class="think-srch-dot"></div><div class="think-srch-dot"></div>';thCont.appendChild(serverSearchPill);if(S.settings.autoscroll)scrollBot();}
       }else showUserSearchInd();
     }
     if(meta.phase==='searching'&&meta.on===false){
