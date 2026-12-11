@@ -319,12 +319,14 @@ export default async function handler(request) {
     try {
       if (agent) await runAgent({ request, history, workspace: body.workspace, model, modelKey: key, effortLevel: reasoningEffort, send });
       else if (thinkOn && model.reasoning) {
-        /* Always-reason flow: reasoning stage first (streamed into the
-           thinking block), optional web search before or during that
-           reasoning (announced inside the thinking block via thinking
-           lines + meta events the frontend renders as a pill), then
-           the answer pass with the full identity prompt. Reasoning
-           text is only ever appended, never replaced. */
+        /* Always-reason flow, strictly in order: reasoning stage
+           first (streamed into the thinking block, so text like
+           "I'll find this..." lands first), then web search if needed
+           (meta events the frontend renders as a pill inside the
+           thinking block), then a continuation reasoning stage with
+           the results, then the answer pass with the full identity
+           prompt. Everything is only ever appended, never replaced,
+           so the thinking block reads step by step in this order. */
         const meta = m => send(sse({ meta: m }));
         const searchMode = body.webSearch === 'on' || body.useSearch === true ? 'on' : body.webSearch === 'off' ? 'off' : 'auto';
         let searchData = null; let searchCtxText = '';
@@ -337,12 +339,12 @@ export default async function handler(request) {
           } else meta({ phase: 'searching', on: false });
           return searchData;
         };
-        if (searchMode === 'on' || (searchMode === 'auto' && queryNeedsSearchServer(last))) await runSearch(last);
         const temp = Number(body.temperature ?? model.temperature ?? 0.7);
         const ctxText = body.context ? String(body.context).slice(0, 4000) : '';
-        let reasoningDraft = await reasoningStage({ request, history, model, modelKey: key, temperature: temp, effortLevel: reasoningEffort, send, contextText: ctxText, searchCtxText });
-        if (searchMode === 'auto' && !searchData && detectUncertaintyServer(reasoningDraft)) {
-          send(thinking('\nI need current information, so I will search the web.\n'));
+        let reasoningDraft = await reasoningStage({ request, history, model, modelKey: key, temperature: temp, effortLevel: reasoningEffort, send, contextText: ctxText, searchCtxText: '' });
+        const shouldSearch = searchMode === 'on' || (searchMode === 'auto' && (queryNeedsSearchServer(last) || detectUncertaintyServer(reasoningDraft)));
+        if (shouldSearch) {
+          if (searchMode === 'auto' && detectUncertaintyServer(reasoningDraft)) send(thinking('\nI need current information, so I will search the web.\n'));
           const sd = await runSearch(last);
           if (sd) {
             send(thinking('Search results:\n' + (sd.results || []).slice(0, 6).map(r => `- ${r.title || r.url}`).join('\n') + '\n'));
