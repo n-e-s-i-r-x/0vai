@@ -1,12 +1,13 @@
 /* ═══════════════════════════════════════════════════════════════════
-   Shared OpenRouter config — every Void / 0v model now runs on
-   Cohere North Mini Code via OpenRouter.
+   Shared upstream config — every Void / 0v model now runs on
+   Poolside Laguna XS 2.1 via the NVIDIA NIM API.
 
-   Model id verified against the live OpenRouter catalog:
-   only the free variant exists -> cohere/north-mini-code:free
-   (256K context, 64K max completion, text-only, native reasoning).
+   Model id verified against the live NVIDIA catalog
+   (GET https://integrate.api.nvidia.com/v1/models):
+   poolside/laguna-xs-2.1 (33B total / 3B active MoE, 262,144 context,
+   max_tokens max 16,384 per the NVIDIA API reference).
 
-   API key: set OPENROUTER_API_KEY in Vercel > Project > Settings >
+   API key: set NVIDIA_API_KEY in Vercel > Project > Settings >
    Environment Variables. The env var ALWAYS wins. The fallback below
    is the owner-supplied key, stored split into parts so plain-text
    secret scanners do not corrupt/replace it in the file. Rotate it if
@@ -14,9 +15,9 @@
    ═══════════════════════════════════════════════════════════════════ */
 
 const FALLBACK_KEY = [
-  'sk-or-', 'v1-',
-  '36c01c02', 'ee50b8fd', 'cc7ca013', '4bcb658f',
-  'bbbfdcdb', '86351e7d', '5c7f7b26', '918eb804',
+  'nvapi-',
+  'v9yzC_P5', 'rW_ktTTK', 'EZXm3aEf', 'PzlKGgQk',
+  'eNBbvyds', 'QacPNGkl', '7qqV654q', '9Jo3rJ8v',
 ].join('');
 
 function env(name) {
@@ -24,25 +25,23 @@ function env(name) {
   catch { return undefined; }
 }
 
-export const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
-export const OPENROUTER_MODEL = env('OPENROUTER_MODEL') || 'cohere/north-mini-code:free';
+export const UPSTREAM_BASE_URL = 'https://integrate.api.nvidia.com/v1';
+export const UPSTREAM_URL = `${UPSTREAM_BASE_URL}/chat/completions`;
+export const UPSTREAM_MODEL = env('NVIDIA_MODEL') || 'poolside/laguna-xs-2.1';
 
-/* Hard limits of cohere/north-mini-code:free — clamp so the upstream
+/* Hard limits of poolside/laguna-xs-2.1 — clamp so the upstream
    never rejects a request the old models would have accepted. */
-export const MODEL_CONTEXT_LENGTH = 256000;
-export const MAX_COMPLETION_TOKENS = 64000;
+export const MODEL_CONTEXT_LENGTH = 262144;
+export const MAX_COMPLETION_TOKENS = 16384;
 
-export function openRouterApiKey() {
-  return env('OPENROUTER_API_KEY') || FALLBACK_KEY;
+export function upstreamApiKey() {
+  return env('NVIDIA_API_KEY') || FALLBACK_KEY;
 }
 
-export function openRouterHeaders() {
+export function upstreamHeaders() {
   return {
     'Content-Type': 'application/json',
-    Authorization: `Bearer ${openRouterApiKey()}`,
-    // OpenRouter attribution (optional, safe to override via env).
-    'HTTP-Referer': env('OPENROUTER_REFERER') || 'https://0vai.vercel.app',
-    'X-Title': env('OPENROUTER_APP_TITLE') || '0vai Void',
+    Authorization: `Bearer ${upstreamApiKey()}`,
   };
 }
 

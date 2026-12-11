@@ -1,8 +1,8 @@
 export const config = { runtime: 'edge' };
 
-import { OPENROUTER_URL, OPENROUTER_MODEL, openRouterHeaders, clampMaxTokens } from '../../_openrouter.js';
+import { UPSTREAM_URL, UPSTREAM_MODEL, upstreamHeaders, clampMaxTokens } from '../../_upstream.js';
 
-const MODEL = OPENROUTER_MODEL; // Cohere North Mini Code via OpenRouter
+const MODEL = UPSTREAM_MODEL; // Poolside Laguna XS 2.1 via NVIDIA NIM
 const PUBLIC_MODEL = 'Void V1 Flash';
 // Void V1 Flash identity prompt: unchanged, exactly as before.
 const IDENTITY = 'You are Void V1 Flash, created by 0vai and powered by Void.';
@@ -121,7 +121,7 @@ function resolveReasoning(input) {
   return { effort: 'medium' };
 }
 
-/* North Mini Code is text-only: flatten content part arrays instead of
+/* Laguna XS 2.1 is text-only on this endpoint: flatten content part arrays instead of
    letting an image part fail the whole request upstream. */
 function toUpstreamMessages(messages) {
   return messages.map(m => {
@@ -164,7 +164,7 @@ export default async function handler(request) {
 
   let upstream;
   try {
-    upstream = await fetch(OPENROUTER_URL, { method: 'POST', headers: openRouterHeaders(), body: JSON.stringify(upstreamBody), signal: request.signal });
+    upstream = await fetch(UPSTREAM_URL, { method: 'POST', headers: upstreamHeaders(), body: JSON.stringify(upstreamBody), signal: request.signal });
   } catch (e) {
     if (request.signal?.aborted) return error('Request cancelled.', 'cancelled', 499);
     return error('The model is temporarily unavailable.', 'upstream_unavailable', 503);

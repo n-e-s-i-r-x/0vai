@@ -6,14 +6,14 @@ export const config = { runtime: 'edge' };
 
    Not streamed. Not saved to storage — the client saves the returned
    text via the existing /api/issues PUT (ownerResponse) flow.
-   Uses Cohere North Mini Code via OpenRouter (same upstream as every
+   Uses Poolside Laguna XS 2.1 via NVIDIA NIM (same upstream as every
    other model), with reasoning off: this is an internal one-shot draft,
    so thinking is neither shown nor stored here.
    ═══════════════════════════════════════════════════════════════════ */
 
-import { OPENROUTER_URL, OPENROUTER_MODEL, openRouterHeaders } from './_openrouter.js';
+import { UPSTREAM_URL, UPSTREAM_MODEL, upstreamHeaders } from './_upstream.js';
 
-const REPLY_MODEL = OPENROUTER_MODEL;
+const REPLY_MODEL = UPSTREAM_MODEL;
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -99,9 +99,9 @@ export default async function handler(req){
   const timeout = setTimeout(() => ctrl.abort(), 25000);
 
   try{
-    const res = await fetch(OPENROUTER_URL, {
+    const res = await fetch(UPSTREAM_URL, {
       method: 'POST',
-      headers: openRouterHeaders(),
+      headers: upstreamHeaders(),
       body: JSON.stringify({
         model: REPLY_MODEL,
         messages,

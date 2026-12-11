@@ -22,24 +22,24 @@ const MODEL = {
     modality:          'text->text',
     tokenizer:         'Other',
     instruct_type:     'none',
-    num_parameters:    1000000000000,  // 1T total
-    active_parameters: 50000000000,   // 50B active (MoE)
+    num_parameters:    33000000000,   // 33B total (Laguna XS 2.1)
+    active_parameters: 3000000000,    // 3B active (MoE)
   },
 
-  // Limits now match the real upstream (Cohere North Mini Code on
-  // OpenRouter): 256K context, 64K max completion. Name, description
-  // and identity above are unchanged.
+  // Limits now match the real upstream (Poolside Laguna XS 2.1 on
+  // NVIDIA NIM): 262,144 context, 16,384 max completion. Name,
+  // description and identity above are unchanged.
   top_provider: {
-    context_length:        256000,
-    max_completion_tokens: 64000,
+    context_length:        262144,
+    max_completion_tokens: 16384,
     is_moderated:          false,
   },
 
-  context_length:        256000,
-  context_window:        256000,
-  max_output_tokens:     64000,
-  max_completion_tokens: 64000,
-  max_tokens:            64000,
+  context_length:        262144,
+  context_window:        262144,
+  max_output_tokens:     16384,
+  max_completion_tokens: 16384,
+  max_tokens:            16384,
 
   supported_parameters: [
     'reasoning_effort', 'reasoning', 'include_reasoning', 'max_tokens',
