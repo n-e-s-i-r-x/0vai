@@ -159,8 +159,8 @@ export default async function handler(request) {
   for (const key of ['tools', 'tool_choice', 'response_format', 'stop', 'top_p', 'top_k', 'seed', 'frequency_penalty', 'presence_penalty']) {
     if (input[key] !== undefined) upstreamBody[key] = input[key];
   }
-  if (reasoning) { upstreamBody.reasoning = reasoning; upstreamBody.include_reasoning = true; }
-  else upstreamBody.reasoning = { effort: 'none' };
+  if (reasoning) { upstreamBody.reasoning = reasoning; upstreamBody.include_reasoning = true; upstreamBody.chat_template_kwargs = { enable_thinking: true }; }
+  else { upstreamBody.reasoning = { effort: 'none' }; upstreamBody.chat_template_kwargs = { enable_thinking: false }; }
 
   let upstream;
   try {

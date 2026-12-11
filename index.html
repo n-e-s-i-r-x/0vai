@@ -4343,15 +4343,9 @@ async function* streamParsed(msgs,extraCtx,modelKey,maxTok,abortSignal,isThinkMo
         const{idx,tag}=findFirst(buffer,OPEN_TAGS);
         if(idx!==-1){
           if(idx>0)yield{type:'answer',text:buffer.substring(0,idx)};
-          if(!thinkSeen){
-            inThink=true;thinkSeen=true;buffer=buffer.substring(idx+tag.length);
-          }else{
-            // Second <think> tag, skip through to closing tag
-            const rest=buffer.substring(idx+tag.length);
-            const{idx:ci,tag:ct}=findFirst(rest,CLOSE_TAGS);
-            buffer=ci!==-1?rest.substring(ci+ct.length):'';
-            if(ci===-1)break;
-          }
+          // Every think block is reasoning: keep collecting it, never
+          // drop a later block just because an earlier one already ran.
+          inThink=true;thinkSeen=true;buffer=buffer.substring(idx+tag.length);
         }else{
           const safe=Math.max(0,buffer.length-MAX_TAG_LEN);
           if(safe>0){yield{type:'answer',text:buffer.substring(0,safe)};buffer=buffer.substring(safe);}
@@ -4389,12 +4383,27 @@ async function generate(convo,aiId,userSearchData,userQuery,userWantsSearch,cont
   });
   let answerText='',thinkText='',tStart=Date.now(),thinkDurStr=null,answerPhase=false;
   let wasTruncated=false;let internalSearchFired=false,internalSearchData=null;
-  const metaSourcesMap=new Map();let serverSaidSearching=false;
+  const metaSourcesMap=new Map();let serverSaidSearching=false;let serverSearchPill=null;
   const ingestMeta=(meta)=>{
     if(!meta)return;
-    if(meta.phase==='searching'&&meta.on){serverSaidSearching=true;showUserSearchInd();}
+    if(meta.phase==='searching'&&meta.on){
+      serverSaidSearching=true;
+      if(thCont){
+        // Search happens while reasoning: show it inside the thinking
+        // block, after the reasoning text written so far. Resetting
+        // the stream node makes later reasoning append AFTER the pill
+        // instead of rewriting the text before it.
+        thCont._streamNode=null;
+        if(!serverSearchPill){serverSearchPill=document.createElement('div');serverSearchPill.className='think-srch-pill';serverSearchPill.innerHTML='Searching the web<div class="think-srch-dot"></div><div class="think-srch-dot"></div><div class="think-srch-dot"></div>';thCont.appendChild(serverSearchPill);if(thinkEl)thinkEl.classList.add('open');if(S.settings.autoscroll)scrollBot();}
+      }else showUserSearchInd();
+    }
+    if(meta.phase==='searching'&&meta.on===false){
+      if(serverSearchPill){const done=document.createElement('div');done.className='think-srch-done';done.textContent='No results found - continuing';serverSearchPill.replaceWith(done);serverSearchPill=null;if(thCont)thCont._streamNode=null;}
+      hideUserSearchInd();
+    }
     if(Array.isArray(meta.sources)){
       for(const s of meta.sources){if(s&&s.url&&!metaSourcesMap.has(s.url))metaSourcesMap.set(s.url,{url:s.url,title:s.title||s.url});}
+      if(serverSearchPill){const done=document.createElement('div');done.className='think-srch-done';done.textContent='Found info - continuing';serverSearchPill.replaceWith(done);serverSearchPill=null;if(thCont)thCont._streamNode=null;}
       if(metaSourcesMap.size>0)hideUserSearchInd();
     }
   };
@@ -4471,7 +4480,7 @@ async function generate(convo,aiId,userSearchData,userQuery,userWantsSearch,cont
           if(chunk.type==='think'){
             if(!answerPhase){
               renderThink(chunk.text);
-              if(firstPass&&!internalSearchFired&&allowSmartSearch&&!userSearchData&&thinkText.length>80&&detectUncertainty(thinkText)){
+              if(firstPass&&!internalSearchFired&&allowSmartSearch&&!userSearchData&&!serverSaidSearching&&metaSourcesMap.size===0&&thinkText.length>80&&detectUncertainty(thinkText)){
                 internalSearchFired=true;runWithSmartSearch=true;if(S.abort)S.abort.abort();break;
               }
             }
@@ -4482,14 +4491,22 @@ async function generate(convo,aiId,userSearchData,userQuery,userWantsSearch,cont
           }
         }
         if(runWithSmartSearch){
+          // Reasoning already written stays written: searching adds to
+          // the thinking block, it never clears or replaces it. The
+          // search note also goes into thinkText so it survives the
+          // final markdown render and is saved with the message.
+          renderThink('\nChecking the web for more info...\n');
           let pill=null;
-          if(thCont){pill=document.createElement('div');pill.className='think-srch-pill';pill.innerHTML='Searching for more info<div class="think-srch-dot"></div><div class="think-srch-dot"></div><div class="think-srch-dot"></div>';thCont.appendChild(pill);if(S.settings.autoscroll)scrollBot();}
+          if(thCont){thCont._streamNode=null;pill=document.createElement('div');pill.className='think-srch-pill';pill.innerHTML='Searching for more info<div class="think-srch-dot"></div><div class="think-srch-dot"></div><div class="think-srch-dot"></div>';thCont.appendChild(pill);if(S.settings.autoscroll)scrollBot();}
           const q=userQuery||baseMsgs.filter(m=>m.role==='user').slice(-1)[0]?.content||'';
           internalSearchData=await doSearch(q);
-          if(pill&&thCont){const done=document.createElement('div');done.className='think-srch-done';done.textContent='Found info - continuing';pill.replaceWith(done);}
+          if(pill&&thCont){const done=document.createElement('div');done.className='think-srch-done';done.textContent=internalSearchData?'Found info - continuing':'No results found - continuing';pill.replaceWith(done);thCont._streamNode=null;}
+          if(internalSearchData){
+            const found=(internalSearchData.results||[]).slice(0,6).map(r=>'- '+(r.title||r.url)).join('\n');
+            if(found)renderThink('Search results:\n'+found+'\n');
+          }
           extraCtx=extraCtx+(internalSearchData?buildSearchCtx(internalSearchData):'')+'\n\nUse the information above and reply with the final answer only.';
           S.abort=new AbortController();userSearchData=internalSearchData;if(internalSearchData)userWantsSearch=true;firstPass=false;
-          if(thCont){if(thCont._streamNode){thCont._streamNode=null;}thCont.innerHTML='';}thinkText='';
           continue;
         }else{break;}
       }
