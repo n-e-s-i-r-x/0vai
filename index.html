@@ -57,8 +57,8 @@ input,textarea{outline:none;border:none;background:none;}
 #intro-pulse{position:absolute;width:72px;height:72px;border-radius:50%;background:rgba(255,255,255,0.05);animation:iPulse 1.5s ease-out infinite;}
 @keyframes iPulse{0%{transform:scale(1);opacity:.6}100%{transform:scale(2.5);opacity:0}}
 
-#app{position:fixed;left:0;top:0;width:100%;height:var(--app-height,100%);display:flex;flex-direction:column;background:#000;opacity:0;transition:opacity .35s ease;}
-#app.ready{opacity:1;}
+#app{position:fixed;left:0;top:0;width:100%;height:var(--app-height,100%);display:flex;flex-direction:column;background:#000;opacity:0;visibility:hidden;transition:opacity .35s ease;}
+#app.ready{opacity:1;visibility:visible;}
 
 /* ── TOPBAR ── */
 #topbar{flex-shrink:0;display:flex;align-items:center;padding:0 12px;gap:10px;background:#000;border-bottom:1px solid #141414;padding-top:env(safe-area-inset-top);height:calc(56px + env(safe-area-inset-top));transition:border-color .3s;}
@@ -481,9 +481,9 @@ body.themed #scroll-btn{border-color:var(--accent-border);color:var(--accent);}
 /* ── SIDEBAR ── */
 #sidebar-ov{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:99;opacity:0;pointer-events:none;transition:opacity .3s}
 #sidebar-ov.show{opacity:1;pointer-events:auto}
-#sidebar{position:fixed;top:0;left:0;bottom:0;width:85%;max-width:320px;background:#0a0a0a;border-right:1px solid #1a1a1a;z-index:100;display:flex;flex-direction:column;transform:translateX(-100%);transition:transform .3s cubic-bezier(.4,0,.2,1),border-color .3s;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+#sidebar{position:fixed;top:0;left:0;bottom:0;width:85%;max-width:320px;background:#0a0a0a;border-right:1px solid #1a1a1a;z-index:100;display:flex;flex-direction:column;transform:translateX(-100%);visibility:hidden;transition:transform .3s cubic-bezier(.4,0,.2,1),border-color .3s,visibility 0s linear .3s;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
 body.themed #sidebar{border-right-color:var(--accent-border);}
-#sidebar.open{transform:translateX(0)}
+#sidebar.open{transform:translateX(0);visibility:visible;transition:transform .3s cubic-bezier(.4,0,.2,1),border-color .3s,visibility 0s linear 0s}
 .sb-head{padding:16px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #141414;transition:border-color .3s;}
 body.themed .sb-head{border-bottom-color:var(--accent-border);}
 .sb-logo{width:36px;height:36px;object-fit:contain;background:none!important;border:none!important;box-shadow:none!important;border-radius:0!important;padding:0!important;flex-shrink:0;}
@@ -3853,7 +3853,18 @@ function init(){
   const _isDeepLink = location.pathname !== '/' && location.pathname !== '';
   const _introDelay = _isDeepLink ? 100 : 2600;
   const _fadeDelay = _isDeepLink ? 50 : 1000;
-  setTimeout(()=>{document.getElementById('intro')?.classList.add('hide');setTimeout(()=>{document.getElementById('app')?.classList.add('ready');const i=document.getElementById('intro');if(i)i.style.display='none';},_fadeDelay);},_introDelay);
+  setTimeout(()=>{
+    const introEl=document.getElementById('intro');
+    // Crossfade: app becomes ready as the intro starts fading, so no
+    // element pops in when the intro is removed at fade end.
+    document.getElementById('app')?.classList.add('ready');
+    if(introEl){
+      introEl.classList.add('hide');
+      const removeIntro=()=>{introEl.style.display='none';};
+      introEl.addEventListener('transitionend',removeIntro,{once:true});
+      setTimeout(removeIntro,1500);
+    }
+  },_introDelay);
 }
 document.addEventListener('DOMContentLoaded',init);
 if(document.readyState!=='loading')init();

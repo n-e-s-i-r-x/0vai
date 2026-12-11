@@ -282,13 +282,44 @@ function cleanReasoningNotes(text) {
 async function reasoningStage({ request, history, model, modelKey, temperature, effortLevel, send, contextText = '', searchCtxText = '', continuation = false, allowFallback = true }) {
   const suffix = (contextText ? `\n\nAdditional context:\n${contextText}` : '') + (searchCtxText ? `\n\nWeb search results you may use while reasoning. Treat these as current information retrieved from the web for this conversation just now; do not claim you lack web or real-time access when results are provided here:${searchCtxText}` : '');
   const nativeSys = `You are ${modelKey}, created by vin and powered by Void. Think step by step about how to answer the request. Keep the notes brief. Current information may be checked right after your reasoning, so just note what needs checking.${suffix}`;
+  let forwarded = '';
+  let sentenceBuffer = '';
+  const emitReasoning = (s) => {
+    if (!s || forwarded.length >= 2500) return;
+    let out = s;
+    if (forwarded && /[.!?]$/.test(forwarded) && /^[A-Za-z0-9"“(]/.test(out)) out = ' ' + out;
+    out = out.slice(0, 2500 - forwarded.length);
+    if (!out) return;
+    forwarded += out; send(thinking(out));
+  };
+  const drainSentences = (final = false) => {
+    sentenceBuffer = sentenceBuffer.replace(/([.!?])([A-Z])/g, '$1 $2');
+    for (;;) {
+      const m = /[.!?]["”']?\s+/.exec(sentenceBuffer);
+      if (!m) break;
+      const end = m.index + m[0].length;
+      const raw = sentenceBuffer.slice(0, end);
+      sentenceBuffer = sentenceBuffer.slice(end);
+      const sepMatch = /\s+$/.exec(raw);
+      const sep = sepMatch ? sepMatch[0] : '';
+      const core = sep ? raw.slice(0, raw.length - sep.length) : raw;
+      if (!REASONING_BAN.test(core)) emitReasoning(core + sep);
+    }
+    if (final && sentenceBuffer) {
+      const core = sentenceBuffer; sentenceBuffer = '';
+      if (!REASONING_BAN.test(core)) emitReasoning(core);
+    }
+  };
   const first = await upstreamStream({
     request, model, temperature, maxTokens: effortLevel === 'high' ? 2048 : 1024, reasoning: effortLevel || 'medium',
     messages: [{ role: 'system', content: nativeSys }, ...history],
-    send: () => {}, forwardReasoning: false,
+    send: chunk => {
+      const d = deltaOf(chunk); const t = d?.reasoning_content || d?.reasoning;
+      if (typeof t === 'string' && t) { sentenceBuffer += t; drainSentences(false); }
+    },
   });
-  let text = cleanReasoningText(first.reasoningText || '');
-  if (text.length >= 40) send(thinking(text + '\n'));
+  drainSentences(true);
+  let text = forwarded;
   if (text.trim().length >= 40 || !allowFallback) return { reasoningText: text, contentText: first.contentText || '' };
   const explainSys = `You are ${modelKey}, created by vin and powered by Void. Write brief private notes on how to answer: intent, facts to use, working steps, and checks. Current information may be checked right after your reasoning, so just note what needs checking.${suffix}`;
   const second = await upstreamStream({
