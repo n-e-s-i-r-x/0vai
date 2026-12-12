@@ -70,16 +70,16 @@ export function reasoningParams(reasoning) {
   if (!reasoning) return { chat_template_kwargs: { enable_thinking: false } };
   let budget = null;
   if (typeof reasoning === 'string') {
-    budget = { low: 1024, rapid: 1024, medium: 4096, high: 16384, extrahigh: 16384, max: 16384 }[reasoning.toLowerCase()] ?? 4096;
+    budget = { low: 512, rapid: 512, medium: 1024, high: 2048, extrahigh: 2048, max: 2048 }[reasoning.toLowerCase()] ?? 1024;
   } else if (typeof reasoning === 'object') {
     if (Number.isFinite(Number(reasoning.max_tokens)) && Number(reasoning.max_tokens) > 0) {
       budget = Math.floor(Number(reasoning.max_tokens));
     } else if (reasoning.effort) {
-      budget = { low: 1024, rapid: 1024, medium: 4096, high: 16384, extrahigh: 16384, max: 16384 }[String(reasoning.effort).toLowerCase()] ?? 4096;
+      budget = { low: 512, rapid: 512, medium: 1024, high: 2048, extrahigh: 2048, max: 2048 }[String(reasoning.effort).toLowerCase()] ?? 1024;
     }
     if (reasoning.enabled === false) return { chat_template_kwargs: { enable_thinking: false } };
   }
-  return { reasoning_budget: budget ?? 4096, chat_template_kwargs: { enable_thinking: true } };
+  return { reasoning_budget: budget ?? 1024, chat_template_kwargs: { enable_thinking: true } };
 }
 
 export function clampMaxTokens(value, fallback = 8192) {

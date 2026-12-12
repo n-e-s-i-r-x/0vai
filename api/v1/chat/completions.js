@@ -94,6 +94,18 @@ function reasoningOf(delta) {
   return '';
 }
 
+/* Reasoning sentences that merely recite instructions, identity rules,
+   or the token budget are dropped before they reach API clients. The
+   upstream model loves to narrate "thinking token budget: 16384" and
+   quote the system prompt back; clients should see the actual task
+   reasoning, not the scaffolding. */
+const REASONING_BAN_C = /token budget|thinking token budget|reasoning budget|system prompt|follow (the |your )?[a-z ]{0,30}instructions?|according to (the )?(instructions|identity|system)|never reveal|internal provider|upstream model|system says|developer says|maintain your identity|you are (hope|void|0vai|0|00|000|v|vv|vvv)\b/i;
+function cleanThoughtSentences(text) {
+  let t = String(text || '').replace(/([.!?])([A-Z])/g, '$1 $2');
+  t = t.split(/\n\s*\n/).map(para => para.split(/(?<=[.!?])\s+/).filter(x => !REASONING_BAN_C.test(x)).join(' ').trim()).filter(Boolean).join('\n\n');
+  return t.trim();
+}
+
 /* Reasoning is ON by default so clients see thinking. Opt out with
    reasoning_effort:"none", think:false, include_reasoning:false, or
    reasoning:{enabled:false} / reasoning:{effort:"none"}. */
@@ -160,6 +172,14 @@ export default async function handler(request) {
     if (input[key] !== undefined) upstreamBody[key] = input[key];
   }
   Object.assign(upstreamBody, reasoningParams(reasoning));
+  // Reasoning must never consume the whole completion budget and leave
+  // the visible answer cut off mid-word.
+  if (upstreamBody.reasoning_budget && upstreamBody.max_tokens) {
+    upstreamBody.reasoning_budget = Math.min(
+      upstreamBody.reasoning_budget,
+      Math.max(256, upstreamBody.max_tokens - 512),
+    );
+  }
 
   let upstream;
   try {
@@ -179,10 +199,9 @@ export default async function handler(request) {
     const choice = data?.choices?.[0] || {};
     const message = choice.message || {};
     const { thought: taggedThought, content: cleanContent } = extractThoughts(message.content);
-    const thought = reasoningOf(message) || taggedThought;
+    const thought = cleanThoughtSentences(reasoningOf(message) || taggedThought);
     const output = { role: 'assistant', content: cleanContent };
     if (thought) { output.reasoning_content = thought; output.reasoning = thought; }
-    if (message.reasoning_details !== undefined) output.reasoning_details = message.reasoning_details;
     for (const key of ['tool_calls', 'function_call', 'audio']) if (message[key] !== undefined) output[key] = message[key];
     return json({ id: completionId(data.id), object: 'chat.completion', created: data.created || now(), model: PUBLIC_MODEL,
       choices: [{ index: 0, message: output, finish_reason: choice.finish_reason || 'stop' }],
@@ -194,6 +213,33 @@ export default async function handler(request) {
     async start(controller) {
       const write = value => { try { controller.enqueue(encoder.encode(value)); } catch {} };
       const id = `chatcmpl-${Date.now()}`; const created = now(); const extractor = new ThoughtExtractor();
+      let thoughtBuffer = ''; let lastThoughtChar = '';
+      const emitThought = (s) => {
+        if (!s) return;
+        let out = s;
+        if (lastThoughtChar && /[.!?]$/.test(lastThoughtChar) && /^[A-Za-z0-9"“(]/.test(out)) out = ' ' + out;
+        lastThoughtChar = out.slice(-1);
+        write(sse(chunk(id, created, thinkDelta(out))));
+      };
+      const feedThought = (t) => {
+        thoughtBuffer += t;
+        thoughtBuffer = thoughtBuffer.replace(/([.!?])([A-Z])/g, '$1 $2');
+        for (;;) {
+          const m = /[.!?]["”']?\s+/.exec(thoughtBuffer);
+          if (!m) break;
+          const end = m.index + m[0].length;
+          const raw = thoughtBuffer.slice(0, end);
+          thoughtBuffer = thoughtBuffer.slice(end);
+          const sepMatch = /\s+$/.exec(raw);
+          const sep = sepMatch ? sepMatch[0] : '';
+          const core = sep ? raw.slice(0, raw.length - sep.length) : raw;
+          if (!REASONING_BAN_C.test(core)) emitThought(core + sep);
+        }
+      };
+      const flushThought = () => {
+        if (thoughtBuffer && !REASONING_BAN_C.test(thoughtBuffer)) emitThought(thoughtBuffer.replace(/([.!?])([A-Z])/g, '$1 $2'));
+        thoughtBuffer = '';
+      };
       let buffer = ''; const decoder = new TextDecoder();
       const handle = raw => {
         if (raw === '[DONE]') return;
@@ -202,13 +248,13 @@ export default async function handler(request) {
         const delta = choice.delta || {};
         // Native reasoning first, shown as thinking.
         const nativeThought = reasoningOf(delta);
-        if (nativeThought) write(sse(chunk(id, created, thinkDelta(nativeThought))));
+        if (nativeThought) feedThought(nativeThought);
         // reasoning_details duplicates the same text, so it is only kept
         // on non-streaming responses, not re-emitted as its own chunk.
         // Tagged <think> inside content is moved into thinking, not deleted.
         if (typeof delta.content === 'string') {
           const { content: text, thought } = extractor.push(delta.content);
-          if (thought) write(sse(chunk(id, created, thinkDelta(thought))));
+          if (thought) feedThought(thought);
           if (text) write(sse(chunk(id, created, { content: text })));
         }
         for (const key of ['tool_calls', 'function_call']) if (delta[key] !== undefined) write(sse(chunk(id, created, { [key]: delta[key] })));
@@ -224,9 +270,10 @@ export default async function handler(request) {
         }
         if (buffer.trim().startsWith('data:')) handle(buffer.trim().slice(5).trim());
         const tail = extractor.finish();
-        if (tail.thought) write(sse(chunk(id, created, thinkDelta(tail.thought))));
+        if (tail.thought) feedThought(tail.thought);
         if (tail.content) write(sse(chunk(id, created, { content: tail.content })));
       } catch { if (!request.signal?.aborted) write(sse(chunk(id, created, { content: '\n[Stream interrupted.]' }))); }
+      flushThought();
       write('data: [DONE]\n\n');
       try { controller.close(); } catch {}
     },
