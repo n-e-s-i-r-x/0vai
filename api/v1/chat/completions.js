@@ -133,21 +133,32 @@ function resolveReasoning(input) {
   return { effort: 'medium' };
 }
 
-/* This deployment is used text-only here: flatten content part arrays instead of
-   letting an image part fail the whole request upstream. */
+/* Nano Omni accepts image_url parts on user messages. Pass text and
+   image parts through for user messages; flatten other roles to text
+   (part arrays are not supported there upstream). */
 function toUpstreamMessages(messages) {
   return messages.map(m => {
     if (!m || typeof m.content === 'string' || m.content == null) return m;
     if (!Array.isArray(m.content)) return { ...m, content: String(m.content) };
+    if (m.role !== 'user') {
+      const texts = [];
+      for (const part of m.content) {
+        if (typeof part === 'string') texts.push(part);
+        else if (typeof part?.text === 'string') texts.push(part.text);
+      }
+      return { ...m, content: texts.join('\n') };
+    }
     const parts = [];
     for (const part of m.content) {
-      if (typeof part === 'string') parts.push(part);
-      else if ((part?.type === 'text' || part?.type === 'input_text') && typeof part.text === 'string') parts.push(part.text);
-      else if (part?.type === 'image_url' || part?.type === 'input_image' || part?.type === 'image')
-        parts.push('[An image was attached, but this model is text-only and cannot view images.]');
-      else if (typeof part?.text === 'string') parts.push(part.text);
+      if (typeof part === 'string') parts.push({ type: 'text', text: part });
+      else if ((part?.type === 'text' || part?.type === 'input_text') && typeof part.text === 'string') parts.push({ type: 'text', text: part.text });
+      else if (part?.type === 'image_url' || part?.type === 'input_image' || part?.type === 'image') {
+        const url = typeof part.image_url === 'string' ? part.image_url : part.image_url?.url;
+        if (typeof url === 'string' && url) parts.push({ type: 'image_url', image_url: { url } });
+      }
+      else if (typeof part?.text === 'string') parts.push({ type: 'text', text: part.text });
     }
-    return { ...m, content: parts.join('\n') };
+    return { ...m, content: parts };
   });
 }
 

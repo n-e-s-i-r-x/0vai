@@ -64,20 +64,32 @@ function capHistory(list) {
   return out;
 }
 
-/* This deployment is used text-only here. Flatten OpenAI-style content
-   part arrays so an attached image can never break the whole chat. */
+/* Nano Omni accepts image_url content parts on user messages (data
+   URIs included). Pass text and image parts through for user messages;
+   flatten everything else (system/assistant arrays are not supported
+   in part format upstream) to plain text. */
 function toUpstreamMessage(message) {
   if (typeof message.content === 'string') return message;
   if (!Array.isArray(message.content)) return { role: message.role, content: '' };
+  if (message.role !== 'user') {
+    const texts = [];
+    for (const part of message.content) {
+      if (typeof part === 'string') texts.push(part);
+      else if (typeof part?.text === 'string') texts.push(part.text);
+    }
+    return { role: message.role, content: texts.join('\n') };
+  }
   const parts = [];
   for (const part of message.content) {
-    if (typeof part === 'string') { parts.push(part); continue; }
-    if ((part?.type === 'text' || part?.type === 'input_text') && typeof part.text === 'string') parts.push(part.text);
-    else if (part?.type === 'image_url' || part?.type === 'input_image' || part?.type === 'image')
-      parts.push('[An image was attached, but this model is used text-only here and cannot view images.]');
-    else if (typeof part?.text === 'string') parts.push(part.text);
+    if (typeof part === 'string') { parts.push({ type: 'text', text: part }); continue; }
+    if ((part?.type === 'text' || part?.type === 'input_text') && typeof part.text === 'string') parts.push({ type: 'text', text: part.text });
+    else if (part?.type === 'image_url' || part?.type === 'input_image' || part?.type === 'image') {
+      const url = typeof part.image_url === 'string' ? part.image_url : part.image_url?.url;
+      if (typeof url === 'string' && url) parts.push({ type: 'image_url', image_url: { url } });
+    }
+    else if (typeof part?.text === 'string') parts.push({ type: 'text', text: part.text });
   }
-  return { role: message.role, content: parts.join('\n') };
+  return { role: 'user', content: parts };
 }
 
 function effort(value, fallback = 'medium') {

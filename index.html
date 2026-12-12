@@ -5027,12 +5027,12 @@ window.pickFirstModel=function(key){
    ════════════════════════════════════════════════════════════════════ */
 
 const CAPS = {
-  '0':         { search:true,  files:true,  vision:false, code:true,  image:false, humanizer:true,  think:true },
-  '00':        { search:true,  files:true,  vision:false, code:true,  image:true,  humanizer:true,  think:true },
-  '000':       { search:true,  files:true,  vision:false, code:true,  image:true,  humanizer:true,  think:true },
-  'V':         { search:true,  files:true,  vision:false, code:true,  image:true,  humanizer:true,  think:true },
-  'VV':        { search:true,  files:true,  vision:false, code:true,  image:true,  humanizer:true,  think:true },
-  'VVV':       { search:true,  files:true,  vision:false, code:true,  image:true,  humanizer:true,  think:true },
+  '0':         { search:true,  files:true,  vision:true, code:true,  image:false, humanizer:true,  think:true },
+  '00':        { search:true,  files:true,  vision:true, code:true,  image:true,  humanizer:true,  think:true },
+  '000':       { search:true,  files:true,  vision:true, code:true,  image:true,  humanizer:true,  think:true },
+  'V':         { search:true,  files:true,  vision:true, code:true,  image:true,  humanizer:true,  think:true },
+  'VV':        { search:true,  files:true,  vision:true, code:true,  image:true,  humanizer:true,  think:true },
+  'VVV':       { search:true,  files:true,  vision:true, code:true,  image:true,  humanizer:true,  think:true },
   'humanizer': { search:false, files:false, vision:false, code:false, image:false, humanizer:true,  think:false },
 };
 function modelCaps(){return CAPS[S.model]||CAPS['0'];}
