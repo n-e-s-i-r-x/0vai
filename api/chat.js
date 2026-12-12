@@ -38,7 +38,7 @@ function systemFor(key, { agent = false, toolsOffered = false, codeMode = false,
   if (key === 'humanizer') return HUMANIZER_PROMPT;
   const m = MODELS[key] || FALLBACK;
   const label = MODELS[key] ? key : '0';
-  let sys = `You are ${label}, created by vin and powered by Void. ${m.style} Be direct, accurate, and helpful in the user's language, using markdown only when it improves readability. Today is ${serverDate()}.`;
+  let sys = `You are ${label}, created by vin and powered by Void. ${m.style} Be direct, accurate, and helpful in the user's language, using markdown only when it improves readability. Today is ${serverDate()}. Reason only as much as the question needs, in a few short sentences.`;
   sys += toolsOffered
     ? ' If the answer depends on current or changing facts, call web_search before answering, then answer from the results. If you are still unsure after that, give the best answer you can and add one short uncertainty clause at the end.'
     : ' If the answer depends on current facts and no web results are provided, give the best answer you can and add one short uncertainty clause at the end.';
@@ -87,7 +87,7 @@ function effort(value, fallback = 'medium') {
   return { rapid: 'low', low: 'low', medium: 'medium', high: 'high', extrahigh: 'high', max: 'high' }[raw] || fallback;
 }
 function budgetForEffort(eff) {
-  return { low: 512, medium: 1024, high: 2048 }[eff] ?? 1024;
+  return { low: 256, medium: 384, high: 768 }[eff] ?? 384;
 }
 function answerMaxTokens(body) {
   const raw = Number(body?.maxTokens);
@@ -263,16 +263,16 @@ async function upstreamStream({ request, messages, model, temperature, maxTokens
 /* Sentence-buffered reasoning forwarder: emits each completed sentence
    live as tokens arrive, dropping hollow policy/browsing sentences,
    preserving paragraph breaks, repairing missing spaces after
-   punctuation, capped at 6000 chars. */
+   punctuation, capped per pass. */
 const REASONING_BAN = /cannot browse|can't browse|can not browse|no browsing|must not claim|don't have (real-time|web|internet)|do not have (real-time|web|internet)|knowledge cutoff|thinking token budget|token budget/i;
-function makeReasoningForwarder(send) {
+function makeReasoningForwarder(send, cap = 2400) {
   let forwarded = '';
   let buffer = '';
   const emit = (s) => {
-    if (!s || forwarded.length >= 6000) return;
+    if (!s || forwarded.length >= cap) return;
     let out = s;
     if (forwarded && /[.!?]$/.test(forwarded) && /^[A-Za-z0-9"“(]/.test(out)) out = ' ' + out;
-    out = out.slice(0, 6000 - forwarded.length);
+    out = out.slice(0, cap - forwarded.length);
     if (!out) return;
     forwarded += out; send(thinking(out));
   };
@@ -315,8 +315,8 @@ const WEB_SEARCH_TOOL = [{
    held in collected.contentText for the caller to flush or discard
    (bufferContent=true, used when a tool call / search decision may
    still supersede this pass). */
-async function streamMainPass({ request, messages, model, temperature, maxTokens, budget, tools, bufferContent, send }) {
-  const forwarder = makeReasoningForwarder(send);
+async function streamMainPass({ request, messages, model, temperature, maxTokens, budget, tools, bufferContent, send, reasoningCap = 2400 }) {
+  const forwarder = makeReasoningForwarder(send, reasoningCap);
   const collected = await upstreamStream({
     request, messages, model, temperature, maxTokens, reasoning: budget || null, tools,
     send: chunk => {
@@ -449,7 +449,7 @@ export default async function handler(request) {
           await streamMainPass({
             request, messages: pass2Messages, model,
             temperature: block ? Math.min(temp, 0.4) : temp, maxTokens: maxTok,
-            budget: thinkOn ? 512 : 0, tools: undefined, bufferContent: false, send,
+            budget: thinkOn ? 192 : 0, tools: undefined, bufferContent: false, send, reasoningCap: 800,
           });
         } else if (toolsOffered && pass1.contentText) {
           send(content(pass1.contentText));
