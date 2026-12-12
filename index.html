@@ -4456,30 +4456,8 @@ async function generate(convo,aiId,userSearchData,userQuery,userWantsSearch,cont
       }
       // Only use heuristic truncation when no finish_reason arrived at all
       if(!wasTruncated&&!gotFinishReason&&looksMidSentence(answerText))wasTruncated=true;
-      if(!wasTruncated&&answerText&&!userSearchData&&allowSmartSearch&&detectUncertainty(answerText)){
-        showUserSearchInd();
-        const q=userQuery||baseMsgs.filter(m=>m.role==='user').slice(-1)[0]?.content||'';
-        const sd=await doSearch(q);hideUserSearchInd();
-        if(sd){
-          userSearchData=sd;userWantsSearch=true;
-          const ctx2=extraCtx+buildSearchCtx(sd);
-          if(txtEl)txtEl.innerHTML='<div class="activity-wrap" data-state="writing"><div class="activity-orb"><div class="activity-orb-ring"></div><div class="activity-orb-dot"></div></div><div class="activity-right"><div class="activity-label anim-dots">Re-answering</div></div></div>';
-          answerText='';S.abort=new AbortController();
-          const _renderReAnswer=throttle(()=>{
-            if(!txtEl)return;
-            const aw=txtEl.querySelector('.activity-wrap');if(aw)aw.remove();
-            txtEl.innerHTML=(window.renderMd||renderMd)(answerText)+'<span class="stream-cur"></span>';
-            attachCodeBtns();if(S.settings.autoscroll)scrollBot();
-          },150);
-          for await(const chunk of streamParsed(baseMsgs,ctx2,modelKey,S.settings.longOutput||contMode?100000:16000,S.abort.signal,false,false,true)){
-            if(S.abort?.signal?.aborted)break;
-            if(chunk&&chunk.type==='finish'){if(isLengthFinish(chunk.reason))wasTruncated=true;continue;}
-            const txt=(chunk&&chunk.text)||'';if(!txt)continue;
-            answerText+=txt;
-            if(txtEl){const aw=txtEl.querySelector('.activity-wrap');if(aw)aw.remove();_renderReAnswer();}
-          }
-        }
-      }
+      // Server owns search in both modes now (tools + deterministic triggers);
+      // no frontend re-answer restart here.
       if(txtEl){const aw=txtEl.querySelector('.activity-wrap');if(aw)aw.remove();txtEl.innerHTML=(window.renderMd||renderMd)(answerText||'');}
     }
   }catch(err){

@@ -62,6 +62,11 @@ export function upstreamHeaders() {
    {max_tokens} (the public completions endpoint). Returns fields to
    merge into the request body. */
 export function reasoningParams(reasoning) {
+  if (typeof reasoning === 'number') {
+    return reasoning > 0
+      ? { reasoning_budget: Math.floor(reasoning), chat_template_kwargs: { enable_thinking: true } }
+      : { chat_template_kwargs: { enable_thinking: false } };
+  }
   if (!reasoning) return { chat_template_kwargs: { enable_thinking: false } };
   let budget = null;
   if (typeof reasoning === 'string') {
