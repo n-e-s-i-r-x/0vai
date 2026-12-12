@@ -130,6 +130,8 @@ const SEARCH_EXPLICIT = [
   /\b(today|this\s+(week|month|year)|yesterday|recently)\b/i,
   /\blatest\b.{0,40}\b(version|release|news|price|score|update)\b/i,
   /\b(current|latest|newest|recent)\b[^.]{0,50}\b(syntax|api|sdk|framework|library|docs?|documentation)\b/i,
+  /\b(latest|newest|best|current|top|new)\b[^.]{0,40}\b(models?|llms?|ai|phone|gpu|cpu|games?|apps?|software|frameworks?|librar\w*)\b/i,
+  /\bwhat'?s\b[^.]{0,30}\b(latest|newest|best|current)\b/i,
 ];
 const SEARCH_SKIP = [
   /^(hi|hello|hey|thanks?|ok|bye|yes|no|sure|lol|hm+|um+)[\s!.?]*$/i,
@@ -158,6 +160,10 @@ const UNCERTAINTY_SERVER = [
   /\b(i|we)\s+(need|will\s+need|should|must)\s+(to\s+)?(find|check|look\s+up|verify|search)\b/i,
   /\blet\s+me\s+(check|search|look|verify|find)\b/i,
   /\bneed(s)?\s+to\s+(find|check|verify|look\s+up)\b/i,
+  /\bno external (data|information|sources?)\b/i,
+  /\bhard to know\b/i,
+  /\bplausible knowledge\b/i,
+  /\b(not sure|unsure|uncertain)\b[^.]{0,40}\b(current|latest|now|version|release|price|model)/i,
 ];
 function detectUncertaintyServer(text) {
   if (!text) return false;
@@ -285,10 +291,10 @@ async function reasoningStage({ request, history, model, modelKey, temperature, 
   let forwarded = '';
   let sentenceBuffer = '';
   const emitReasoning = (s) => {
-    if (!s || forwarded.length >= 2500) return;
+    if (!s || forwarded.length >= 1600) return;
     let out = s;
     if (forwarded && /[.!?]$/.test(forwarded) && /^[A-Za-z0-9"“(]/.test(out)) out = ' ' + out;
-    out = out.slice(0, 2500 - forwarded.length);
+    out = out.slice(0, 1600 - forwarded.length);
     if (!out) return;
     forwarded += out; send(thinking(out));
   };
@@ -311,7 +317,7 @@ async function reasoningStage({ request, history, model, modelKey, temperature, 
     }
   };
   const first = await upstreamStream({
-    request, model, temperature, maxTokens: effortLevel === 'high' ? 2048 : 1024, reasoning: effortLevel || 'medium',
+    request, model, temperature, maxTokens: effortLevel === 'high' ? 1024 : 640, reasoning: effortLevel || 'medium',
     messages: [{ role: 'system', content: nativeSys }, ...history],
     send: chunk => {
       const d = deltaOf(chunk); const t = d?.reasoning_content || d?.reasoning;
@@ -401,7 +407,10 @@ export default async function handler(request) {
           return searchData;
         };
         const temp = Number(body.temperature ?? model.temperature ?? 0.7);
-        const ctxText = body.context ? String(body.context).slice(0, 4000) : '';
+        // Reasoning stage gets only the date line: the full frontend
+        // context carries "answer confidently, no disclaimers" text
+        // that made the reasoning guess instead of noting the search.
+        const ctxText = (String(body.context || '').match(/Current date:[^.]*\./)?.[0] || '');
         const smalltalk = /^((hi+|hello|hey)(\s+(i'?m|i am|this is|it's)\s+[\w.'-]+)?|thanks|thank you|ok|okay|bye|good morning|good afternoon|good evening)[\s!.?]*$/i.test(last.trim());
         let reasoningDraft = '';
         let reusedContent = false;
