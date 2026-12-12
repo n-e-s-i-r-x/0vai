@@ -3479,7 +3479,7 @@ function getReasoningEffort(){
   return REASONING_LEVELS[S.reasoningLevel]?.effort||'medium';
 }
 
-const LEAK_LINE_RE=[/^\s*\[[A-Z][^\]]{2,120}\]\s*$/,/---\s*WEB SEARCH RESULTS\s*---/i,/---\s*END SEARCH RESULTS\s*---/i,/\bDIRECT\s*ANSWER\s*:/i,/\[CODE MODE\b/i,/\[Current date and time\]/i,/\[Reasoning context above/i,/\[Continue from where/i,/\[Search complete/i,/<context>|<\/context>/i,/\bYou are (?:0|00|000|V|VV|VVV)\b/,/\bsystem prompt\b/i,/\b(?:my|the) (?:instructions?|rules|role|configuration|behavior list)\b/i,/\bweb_search\s+(?:query|tool|call)?[:\s]/i,/\btool_(?:use|call|invoke)\b/i,/^(?:Searching|I'll search|Let me search|I will search)\b/i];
+const LEAK_LINE_RE=[/---\s*WEB SEARCH RESULTS\s*---/i,/---\s*END SEARCH RESULTS\s*---/i,/^\s*DIRECT\s*ANSWER\s*:/i,/\[CODE MODE\b/i,/\[Current date and time\]/i,/\[Reasoning context above/i,/\[Continue from where/i,/\[Search complete/i,/<context>|<\/context>/i];
 function sanitizeThinkText(t){if(!t)return t;const c=cleanModelOutput(t);return c.split('\n').map(l=>{for(const r of LEAK_LINE_RE)if(r.test(l))return'';return l;}).join('\n');}
 
 const UNCERTAINTY_HARD=[/\b(don'?t|do not|doesn'?t|does not)\s+have\s+(access|real.?time|live|current|up.?to.?date)\b/i,/\b(can'?t|cannot|could not|couldn'?t)\s+(access|find|retrieve|fetch|get|verify)\s+(real.?time|live|current|up.?to.?date|today'?s?|latest|that|this)\b/i,/\bmy\s+(knowledge|training|data)\s+(cut.?off|ends?|stops?|is\s+limited\s+to|is\s+from)\b/i,/\b(as\s+of\s+my\s+(last|knowledge)\s+update|my\s+knowledge\s+(only\s+goes?|extends?)\s+to)\b/i,/\b(this\s+(information\s+)?(may|might|could)\s+(be\s+)?(outdated|have\s+changed|no\s+longer\s+be\s+accurate))\b/i,/\b(i\s+(don'?t|do\s+not)\s+know\s+the\s+(current|latest|today'?s?|real.?time|live))\b/i,/\b(for\s+the\s+most\s+(up.?to.?date|current|accurate|recent)\s+(information|data|details),?\s+(please\s+)?(check|visit|refer|look))\b/i,/\b(i\s+(genuinely\s+)?(don'?t|do\s+not)\s+know|i\s+have\s+no\s+(idea|information|data)\s+(about|on|regarding))\b/i,/\b(unable\s+to\s+(provide|give|access)\s+(current|live|real.?time|today'?s?))\b/i,/\b(you'?d?\s+(need|should|would\s+need)\s+to\s+(check|verify|look\s+up)\s+(the\s+)?(current|latest|live|real.?time))\b/i,
@@ -4334,6 +4334,16 @@ async function generate(convo,aiId,userSearchData,userQuery,userWantsSearch,cont
     thCont.innerHTML=(window.renderMd||renderMd)(sanitizeThinkText(thinkText)||'');
     if(searchDoneInfo)thCont.appendChild(makeSearchCard(searchDoneInfo));
   };
+  // Late reasoning (after the first answer token) is kept and
+  // re-rendered into the think block instead of being dropped.
+  const renderThinkLate=throttle(()=>{
+    if(!thCont||!thinkText)return;
+    thCont._streamNode=null;
+    thCont.style.whiteSpace='normal';
+    thCont.innerHTML=(window.renderMd||renderMd)(sanitizeThinkText(thinkText)||'');
+    if(searchDoneInfo)thCont.appendChild(makeSearchCard(searchDoneInfo));
+    if(S.settings.autoscroll)scrollBot();
+  },200);
 
   const enterAnswerPhase=()=>{
     if(answerPhase)return;answerPhase=true;
@@ -4373,7 +4383,7 @@ async function generate(convo,aiId,userSearchData,userQuery,userWantsSearch,cont
         if(chunk&&chunk.type==='meta'){ingestMeta(chunk.meta);continue;}
         if(chunk.type==='think'){
           if(!answerPhase)renderThink(chunk.text);
-          // Once answerPhase started, silently drop think chunks, never bleed into answer
+          else { thinkText+=chunk.text; renderThinkLate(); }
         }else if(chunk.type==='answer'){
           enterAnswerPhase();
           answerText+=chunk.text;renderAnswer();
@@ -4406,6 +4416,7 @@ async function generate(convo,aiId,userSearchData,userQuery,userWantsSearch,cont
         enterAnswerPhase();
       }
 
+      finalRenderThink();
       // Final render of answer into response area (always runs after think path)
       if(txtEl){
         const aw=txtEl.querySelector('.activity-wrap');if(aw)aw.remove();

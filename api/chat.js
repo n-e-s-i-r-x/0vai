@@ -176,7 +176,7 @@ async function doSearchServer(query) {
       return (d?.results?.length || d?.answer) ? d : null;
     } catch { return null; }
   })();
-  return Promise.race([work, new Promise(r => setTimeout(() => r(null), 3500))]);
+  return Promise.race([work, new Promise(r => setTimeout(() => r(null), 12000))]);
 }
 function buildSearchBlock(sd) {
   if (!sd) return '';
@@ -263,16 +263,16 @@ async function upstreamStream({ request, messages, model, temperature, maxTokens
 /* Sentence-buffered reasoning forwarder: emits each completed sentence
    live as tokens arrive, dropping hollow policy/browsing sentences,
    preserving paragraph breaks, repairing missing spaces after
-   punctuation, capped at 1600 chars. */
+   punctuation, capped at 6000 chars. */
 const REASONING_BAN = /cannot browse|can't browse|can not browse|no browsing|must not claim|don't have (real-time|web|internet)|do not have (real-time|web|internet)|knowledge cutoff|thinking token budget|token budget/i;
 function makeReasoningForwarder(send) {
   let forwarded = '';
   let buffer = '';
   const emit = (s) => {
-    if (!s || forwarded.length >= 1600) return;
+    if (!s || forwarded.length >= 6000) return;
     let out = s;
     if (forwarded && /[.!?]$/.test(forwarded) && /^[A-Za-z0-9"“(]/.test(out)) out = ' ' + out;
-    out = out.slice(0, 1600 - forwarded.length);
+    out = out.slice(0, 6000 - forwarded.length);
     if (!out) return;
     forwarded += out; send(thinking(out));
   };
@@ -430,9 +430,10 @@ export default async function handler(request) {
         if (!pass1.errorStatus && searchMode !== 'off' && (toolCall || mustSearch || uncertainty)) {
           let query = rewritten;
           if (toolCall) {
-            try { const args = JSON.parse(toolCall.function.arguments || '{}'); if (args.query) query = String(args.query).slice(0, 300); } catch {}
+            try { const args = JSON.parse(toolCall.function.arguments || '{}'); if (args.query) query = String(args.query).trim().replace(/^["']+|["']+$/g, '').slice(0, 300); } catch {}
           }
-          const sd = await runSearch(query);
+          let sd = await runSearch(query);
+          if (!sd && toolCall && query !== rewritten) sd = await runSearch(rewritten);
           const block = buildSearchBlock(sd);
           const sys2 = system + (block
             ? `\n\nUse these web results, retrieved just now, for time-sensitive claims and cite the source name or host:\n${block}`
