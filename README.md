@@ -4,6 +4,17 @@
 
 Live site: https://0vai.vercel.app
 
+## Void V1 Flash
+
+Void V1 Flash is the model behind the 0vai API. It is a 31 billion total parameter hybrid Mixture-of-Experts reasoning model with about 3 billion activated parameters per token and a 262,144 token context window. It supports text, image, audio, and video input with native reasoning enabled by default, and is optimized for fast agentic workflows, document intelligence, computer use, and complex multimodal reasoning tasks. A compact efficient model built for speed: strong reasoning depth without the latency of larger frontier models.
+
+Through the API you get:
+
+- An OpenAI-compatible `POST /v1/chat/completions` endpoint at `https://0vai.vercel.app/api/v1`.
+- Streamed responses with visible reasoning for clients that display it.
+- Reasoning controls through `reasoning_effort` (`low`, `medium`, `high`) and function calling through standard `tools` and `tool_choice` fields.
+- Free API keys from the site API keys page. Add yours as `Authorization: Bearer void_sk_...` and set `"model": "void-v1-flash"`.
+
 ## Features
 
 ### Free access and developer API
